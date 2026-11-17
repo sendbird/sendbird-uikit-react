@@ -1,4 +1,4 @@
-import React, { ReactNode, useRef, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 
 import './index.scss';
 
@@ -57,6 +57,7 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
   } = useLocalization();
   const {
     state: {
+      message,
       currentChannel,
       allThreadMessages,
       parentMessage,
@@ -72,9 +73,6 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
       fetchNextThreads,
     },
   } = useThread();
-  // Gate the count on the same initialized-parent state as the thread list below; otherwise, on a
-  // thread switch the previous thread's replies linger in the store (until the new collection mirrors)
-  // and would show a stale reply count above the hidden list.
   // Gate the count on the same initialized-parent state as the thread list below; otherwise, on a
   // thread switch the previous thread's replies linger in the store (until the new collection mirrors)
   // and would show a stale reply count above the hidden list.
@@ -96,7 +94,111 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
 
   // scroll
   const [scrollBottom, setScrollBottom] = useState(0);
+  const [scrollBottomMessageId, setScrollBottomMessageId] = useState(message?.messageId);
+  if (scrollBottomMessageId !== message?.messageId) {
+    setScrollBottomMessageId(message?.messageId);
+    setScrollBottom(0);
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
+  const touchStartY = useRef<number | null>(null);
+  const fetchStatus = useRef<{
+    prevInFlight: boolean;
+    nextInFlight: boolean;
+    emptyAt: string | null;
+    autoFill: { key: string; messageId?: number; clientHeight: number } | null;
+  }>({ prevInFlight: false, nextInFlight: false, emptyAt: null, autoFill: null });
+  const [fetchSettledCount, setFetchSettledCount] = useState(0);
+  const earliestKey = `${parentMessage?.messageId}:${allThreadMessages[0]?.messageId}`;
+  const latestKey = `${parentMessage?.messageId}:${allThreadMessages[allThreadMessages.length - 1]?.messageId}`;
+
+  const loadPrevThreads = (keepFirstReplyInPlace: boolean) => {
+    const status = fetchStatus.current;
+    if (status.prevInFlight || status.emptyAt === earliestKey) return;
+    status.prevInFlight = true;
+    const requestedAt = earliestKey;
+    const firstNode = keepFirstReplyInPlace ? scrollRef.current?.querySelector('.sendbird-thread-list-item') : null;
+    fetchPrevThreads((messages) => {
+      if (!messages) return;
+      if (messages.length === 0) {
+        status.emptyAt = requestedAt;
+        return;
+      }
+      try {
+        firstNode?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+      } catch (error) {
+        //
+      }
+    })
+      .catch(() => {
+        // Fetch failures are non-fatal; the list simply does not extend.
+      })
+      .finally(() => {
+        status.prevInFlight = false;
+        setFetchSettledCount((count) => count + 1);
+      });
+  };
+
+  const loadNextThreadsToFill = () => {
+    const status = fetchStatus.current;
+    status.nextInFlight = true;
+    fetchNextThreads()
+      .catch(() => {
+        // Fetch failures are non-fatal; the list simply does not extend.
+      })
+      .finally(() => {
+        status.nextInFlight = false;
+        setFetchSettledCount((count) => count + 1);
+      });
+  };
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    const status = fetchStatus.current;
+    if (status.autoFill?.messageId !== message?.messageId) status.autoFill = null;
+    const isOpenedFromReply = Boolean(message && parentMessage && message.messageId !== parentMessage.messageId);
+    if (
+      !element
+      || !(isOpenedFromReply ? hasMoreNext : hasMorePrev)
+      || status.prevInFlight
+      || status.nextInFlight
+      || parentMessageState !== ParentMessageStateTypes.INITIALIZED
+      || threadListState !== ThreadListStateTypes.INITIALIZED
+    ) return;
+    const key = isOpenedFromReply ? `next:${latestKey}` : `prev:${earliestKey}`;
+    const { clientHeight, scrollHeight } = element;
+    if (clientHeight === 0 || scrollHeight > clientHeight || status.autoFill?.key === key) return;
+    const lastAutoFill = status.autoFill;
+    if (lastAutoFill && clientHeight > lastAutoFill.clientHeight) return;
+    status.autoFill = { key, messageId: message?.messageId, clientHeight };
+    if (isOpenedFromReply) {
+      loadNextThreadsToFill();
+    } else {
+      loadPrevThreads(false);
+    }
+  }, [message?.messageId, earliestKey, latestKey, hasMorePrev, hasMoreNext, parentMessageState, threadListState, fetchSettledCount]);
+
+  const loadPrevThreadsOnScrollUpAtTop = () => {
+    const element = scrollRef.current;
+    if (element && isAboutSame(element.scrollTop, 0, 10) && hasMorePrev) {
+      loadPrevThreads(true);
+    }
+  };
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.deltaY < 0) {
+      loadPrevThreadsOnScrollUpAtTop();
+    }
+  };
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  };
+  const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const startY = touchStartY.current;
+    const currentY = e.touches[0]?.clientY;
+    if (startY !== null && currentY !== undefined && currentY > startY) {
+      loadPrevThreadsOnScrollUpAtTop();
+    }
+  };
+
   const onScroll = (e) => {
     const element = e.target;
     const {
@@ -105,20 +207,8 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
       scrollHeight,
     } = element;
 
-    const threadItemNodes = scrollRef.current?.querySelectorAll('.sendbird-thread-list-item');
-    const firstNode = threadItemNodes?.[0];
     if (isAboutSame(scrollTop, 0, 10) && hasMorePrev) {
-      fetchPrevThreads((messages) => {
-        if (messages) {
-          try {
-            firstNode?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
-          } catch (error) {
-            //
-          }
-        }
-      }).catch(() => {
-        // Fetch failures are non-fatal for the scroll handler; the list simply does not extend.
-      });
+      loadPrevThreads(true);
     }
 
     if (isAboutSame(clientHeight + scrollTop, scrollHeight, 10) && hasMoreNext) {
@@ -164,6 +254,9 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
         className={classnames('sendbird-thread-ui--scroll', 'sendbird-conversation__messages')}
         ref={scrollRef}
         onScroll={onScroll}
+        onWheel={onWheel}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
         dir={getHTMLTextDirection(config?.htmlTextDirection, config?.forceLeftToRightMessageLayout)}
       >
         <MessageProvider message={parentMessage} isByMe={isByMe}>
