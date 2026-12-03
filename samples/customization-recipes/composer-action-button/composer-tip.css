@@ -9,3 +9,4 @@
   color: var(--sendbird-dark-ondark-01);
   background: var(--sendbird-dark-background-600);
 }
+.composer-recipe:where(.sendbird-theme--dark *) > p { color: var(--sendbird-dark-ondark-01); }

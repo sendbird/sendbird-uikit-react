@@ -142,6 +142,19 @@ async function expectDarkBackground(locator, color = 'rgb(22, 22, 22)') {
   assert.equal(await locator.evaluate(node => getComputedStyle(node).backgroundColor), color);
 }
 
+function contrastRatio(text, background) {
+  const [red, green, blue, alpha = 1] = text.match(/[\d.]+/g).map(Number);
+  const surface = background.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const foreground = [red, green, blue].map((channel, index) => alpha * channel + (1 - alpha) * surface[index]);
+  const luminance = rgb => {
+    const [r, g, b] = rgb.map(value => value / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const levels = [luminance(foreground), luminance(surface)];
+  return (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05);
+}
+
 const scenarios = {
   'message-timestamp-and-reaction': async ({ page, url, width, step }) => {
     await page.goto(url);
@@ -386,16 +399,11 @@ const scenarios = {
       const reacted = page.locator('.sendbird-text-message-item-body.reactions');
       assert.equal(await reacted.count(), 1);
       assert.equal(await reacted.evaluate(node => getComputedStyle(node).borderRadius), '12px 12px 0px 0px');
-      const luminance = color => {
-        const channels = color.match(/[\d.]+/g).slice(0, 3).map(value => value / 255)
-          .map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-      };
       const text = await page.locator('.sendbird-message-input--placeholder').evaluate(node => getComputedStyle(node).color);
       const background = await page.locator('.sendbird-message-input--textarea').evaluate(node => getComputedStyle(node).backgroundColor);
       assert.equal(background, 'rgb(255, 255, 255)');
       assert.match(text, /^rgb\(/);
-      assert.ok((1.05 / (luminance(text) + 0.05)) >= 4.5, `placeholder ${text} on ${background}`);
+      assert.ok(contrastRatio(text, background) >= 4.5, `placeholder ${text} on ${background}`);
     });
     await step('stock heart adds and removes the local user reaction', async () => {
       const reaction = page.locator('.sendbird-message-content-reactions');
@@ -721,7 +729,7 @@ const scenarios = {
     });
   },
 
-  'composer-action-button': async ({ page, url, step }) => {
+  'composer-action-button': async ({ page, url, step, width }) => {
     const editor = page.locator('.sendbird-message-input--textarea');
     const send = page.locator('button.sendbird-message-input--send');
     const log = page.getByRole('region', { name: 'Local send log' });
@@ -800,9 +808,27 @@ const scenarios = {
       assert.equal(await tip.getAttribute('aria-expanded'), 'false');
       assert.equal(await page.locator('.composer-recipe [role="status"]').innerText(), '');
     });
-    await step('the copied composer button uses the dark UIKit background', async () => {
-      await page.goto(`${url}?wrapper&theme=dark`);
-      await expectDarkBackground(page.getByRole('button', { name: 'Show writing tip' }));
+    await step('the copied composer button and expanded writing tip work in both themes', async () => {
+      const contrast = {};
+      const mobileMode = width === 390 ? '.sendbird--mobile-mode' : ':not(.sendbird--mobile-mode)';
+      for (const theme of ['light', 'dark']) {
+        await page.goto(`${url}?wrapper&theme=${theme}`);
+        await page.locator(`body.sendbird-theme--${theme}${mobileMode}`).waitFor();
+        const tip = page.getByRole('button', { name: 'Show writing tip' });
+        if (theme === 'dark') await expectDarkBackground(tip);
+        await tip.click();
+        const status = page.locator('.composer-recipe > p[role="status"]');
+        assert.equal(await status.innerText(), 'Start with the action you want the recipient to take.');
+        const { text, background } = await status.evaluate(node => ({
+          text: getComputedStyle(node).color,
+          background: getComputedStyle(node.closest('.sendbird-conversation')).backgroundColor,
+        }));
+        assert.match(background, /^rgb\(/);
+        const ratio = contrastRatio(text, background);
+        assert.ok(ratio >= 4.5, `${theme} writing tip ${text} on ${background} has ${ratio.toFixed(2)}:1 contrast`);
+        contrast[theme] = Number(ratio.toFixed(2));
+      }
+      return { contrast };
     });
   },
 

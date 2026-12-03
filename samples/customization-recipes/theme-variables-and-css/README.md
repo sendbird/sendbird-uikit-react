@@ -12,6 +12,12 @@ Switch between **UIKit default**, **Theme variables** and **Variables and CSS**.
 
 [integration.tsx](integration.tsx) wraps `GroupChannel` in a `.branded-chat.target` element under your existing light-theme `SendbirdProvider`. It imports [theme.css](theme.css), so load `@sendbird/uikit-react/dist/index.css` before the integration. The wrapper applies the branded theme and geometry. Use `className` to add your own class. The wrapper defaults to a viewport-bounded height so the message list scrolls. Pass a `style` height to fit a differently sized container.
 
+Pass `channelUrl` directly and put your other `GroupChannel` props, such as `onBackClick`, in `channelProps`. The wrapper forwards them to `GroupChannel`.
+
+```tsx
+<BrandedConversation channelUrl={channelUrl} channelProps={{ onBackClick: handleBack }} />
+```
+
 | Goal | Use |
 | --- | --- |
 | Incoming and outgoing colors, hover | `--sendbird-light-background-100/200`, `--sendbird-light-primary-300/400` |

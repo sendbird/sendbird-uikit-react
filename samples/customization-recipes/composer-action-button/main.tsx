@@ -15,7 +15,7 @@ function MountedRecipe() {
   const [channelUrl, setChannelUrl] = useState('fixture-A');
   return <main aria-label="Mounted composer recipe">
     <button type="button" onClick={() => setChannelUrl(channelUrl === 'fixture-A' ? 'fixture-B' : 'fixture-A')}>Switch fixture channel</button>
-    <GroupChannelFixture record={() => {}} theme={theme}>
+    <GroupChannelFixture record={() => {}} theme={theme} breakpoint="600px">
       <div style={{ height: 580 }}>
         <ComposerRecipeChannel channelUrl={channelUrl} renderSendMessageIcon={() => <span>App send</span>} />
       </div>
