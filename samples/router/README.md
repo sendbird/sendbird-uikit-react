@@ -24,7 +24,7 @@ Donot download the entire UIKit for React repository
 
 Set desired appId in `src/App.tsx`
 
-Make sure you have nodejs@18 installed
+Make sure you have nodejs@20 installed
 
 ```bash
 npm install
