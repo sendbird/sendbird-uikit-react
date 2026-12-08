@@ -11,6 +11,21 @@ function isTrailingLineBreak(node: ChildNode | null): node is ChildNode {
   return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && node.textContent === '\n');
 }
 
+function nodeAfterCaret(range: Range): ChildNode | null {
+  const { endContainer, endOffset } = range;
+  if (endContainer.nodeType === NodeTypes.TextNode) {
+    return endOffset === (endContainer as CharacterData).length ? endContainer.nextSibling : null;
+  }
+  return endContainer.childNodes[endOffset] ?? null;
+}
+
+function removeTrailingLineBreakAfterCaret() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+  const nextNode = nodeAfterCaret(selection.getRangeAt(selection.rangeCount - 1));
+  if (isTrailingLineBreak(nextNode)) nextNode.remove();
+}
+
 function pasteContentAtCaret(content: string) {
   const selection = window.getSelection(); // Get the current selection
   if (selection && selection.rangeCount > 0) {
@@ -22,9 +37,6 @@ function pasteContentAtCaret(content: string) {
     const textNode = document.createTextNode(content + '\u200B');
     range.insertNode(textNode); // Insert the new text node at the caret position
 
-    const nextNode = textNode.nextSibling;
-    if (isTrailingLineBreak(nextNode)) nextNode.remove();
-
     // Move the caret to the end of the inserted content
     range.setStart(textNode, textNode.length);
     range.collapse(true); // Collapse the range (no text selection)
@@ -32,6 +44,8 @@ function pasteContentAtCaret(content: string) {
     // Reset the selection with the updated range
     selection.removeAllRanges();
     selection.addRange(range); // Apply the updated selection
+
+    removeTrailingLineBreakAfterCaret();
   }
 }
 
@@ -92,6 +106,7 @@ export function usePaste({
 
     setMentionedUsers(mentionedUsers); // Update mentioned users state
     insertTemplateToDOM(words); // Insert mentions and content into the DOM
+    removeTrailingLineBreakAfterCaret();
     pasteNode.remove();
 
     setIsInput(true);

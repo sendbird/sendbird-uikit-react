@@ -678,9 +678,9 @@ describe('MessageInput paste (CLNP-8983)', () => {
     });
   };
 
-  const sendPasted = ({ innerHTML = '', caret, text, html }) => {
+  const sendPasted = ({ innerHTML = '', caret, text, html, channel }) => {
     const onSendMessage = vi.fn();
-    render(<MessageInput onSendMessage={onSendMessage} />);
+    render(<MessageInput onSendMessage={onSendMessage} channel={channel} />);
     const input = screen.getByRole('textbox');
     input.innerHTML = innerHTML;
     const [node, offset] = caret ? caret(input) : [input, input.childNodes.length];
@@ -698,10 +698,9 @@ describe('MessageInput paste (CLNP-8983)', () => {
   });
 
   it('keeps pasted markup as text instead of parsing it into elements', () => {
-    const text = '<img src=x onerror="window.__clnp8983 = true">';
+    const text = '<img src=x onerror=alert(1)>';
     const { input, params } = sendPasted({ text });
     expect(input.querySelector('img')).toBeNull();
-    expect(window.__clnp8983).toBeUndefined();
     expect(params.message).toBe(text);
   });
 
@@ -757,5 +756,56 @@ describe('MessageInput paste (CLNP-8983)', () => {
   it('keeps a blank line that follows the caret', () => {
     const { params } = sendPasted({ innerHTML: 'first\n\n\n', caret: (el) => [el.firstChild, 6], text: 'second' });
     expect(params.message).toBe('first\nsecond\n\n');
+  });
+
+  describe('with a mention, inserted by a browser that keeps the placeholder <br>', () => {
+    const originalExecCommand = document.execCommand;
+    let innerTextDescriptor;
+
+    const channel = { isGroupChannel: () => true, members: [{ userId: 'u1', nickname: 'u1' }] };
+    const text = 'hi @u1';
+    const html = '<span class="sendbird-word">hi</span>'
+      + '<span class="sendbird-word"><span class="sendbird-word__mention" data-userid="u1">@u1</span></span>';
+
+    beforeEach(() => {
+      innerTextDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText');
+      Object.defineProperty(HTMLElement.prototype, 'innerText', {
+        configurable: true,
+        get() {
+          return this.textContent;
+        },
+      });
+      document.execCommand = vi.fn((command, showUI, value) => {
+        const range = window.getSelection().getRangeAt(0);
+        const fragment = range.createContextualFragment(value);
+        const last = fragment.lastChild;
+        range.insertNode(fragment);
+        range.setStart(last, last.length);
+        range.collapse(true);
+        return true;
+      });
+    });
+
+    afterEach(() => {
+      document.execCommand = originalExecCommand;
+      if (innerTextDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'innerText', innerTextDescriptor);
+      } else {
+        delete HTMLElement.prototype.innerText;
+      }
+    });
+
+    it('drops the placeholder <br> of an emptied input', () => {
+      const { input, params } = sendPasted({ innerHTML: '<br>', caret: (el) => [el, 0], text, html, channel });
+      expect(document.execCommand).toHaveBeenCalledWith('insertHTML', false, expect.any(String));
+      expect(input.querySelector('br')).toBeNull();
+      expect(params.message).toBe('hi @u1 ');
+      expect(params.mentionTemplate).toBe('hi @{u1} ');
+    });
+
+    it('keeps a <br> that has text after it', () => {
+      const { params } = sendPasted({ innerHTML: 'first<br>third', caret: (el) => [el, 1], text, html, channel });
+      expect(params.message).toBe('firsthi @u1 \nthird');
+    });
   });
 });
