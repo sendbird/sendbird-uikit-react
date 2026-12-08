@@ -1847,6 +1847,10 @@ const scenarios = {
           await back.click();
           await conversation.waitFor({ state: 'detached' });
           assert.ok(await list.evaluate(node => node.clientHeight >= node.parentElement.clientHeight * .95));
+          await list.getByText('Conversation A', { exact: true }).click();
+          await conversation.getByText('Original message A', { exact: true }).waitFor();
+          await back.click();
+          await conversation.waitFor({ state: 'detached' });
           await list.getByText('Conversation B', { exact: true }).click();
           await conversation.getByText('Original message B', { exact: true }).waitFor();
         } finally {
@@ -1854,6 +1858,40 @@ const scenarios = {
         }
       }
     });
+    if (width === 390) {
+      await step('the migration recipe restores the same channel when widening after mobile Back', async () => {
+        const viewport = page.viewportSize();
+        const list = page.locator('.migration-example > .sendbird-channel-list');
+        const conversation = page.locator('.migration-example > .sendbird-conversation');
+        const back = conversation.locator('.sendbird-chat-header__icon_back');
+        const selectedMessage = conversation.getByText('Original message B', { exact: true });
+        const mobile = { ...viewport, width: 767 };
+        const desktop = { ...viewport, width: 769 };
+        try {
+          await page.setViewportSize(mobile);
+          await page.goto(`${url}?wrapper&breakpoint=768px`);
+          await back.waitFor();
+          await list.getByText('Conversation B', { exact: true }).click();
+          await selectedMessage.waitFor();
+
+          await page.setViewportSize(desktop);
+          await back.waitFor({ state: 'detached' });
+          await selectedMessage.waitFor();
+
+          await page.setViewportSize(mobile);
+          await back.click();
+          await conversation.waitFor({ state: 'detached' });
+          await list.getByText('Conversation B', { exact: true }).waitFor();
+
+          await page.setViewportSize(desktop);
+          await page.locator('body:not(.sendbird--mobile-mode)').waitFor();
+          await selectedMessage.waitFor();
+          assert.match(await list.locator('.sendbird-channel-preview--active').innerText(), /Conversation B/);
+        } finally {
+          await page.setViewportSize(viewport);
+        }
+      });
+    }
   },
 };
 

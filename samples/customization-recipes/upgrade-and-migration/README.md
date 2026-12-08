@@ -31,7 +31,7 @@ If you use the all-in-one `App` and still need the legacy modules during the tra
 
 [integration.tsx](integration.tsx) shows the migrated composition using `SendbirdProvider`, `GroupChannelList` and `GroupChannel`. It imports the companion [like.css](like.css) for the chat layout and reaction button. The `renderMessageContent` callback forwards props to `MessageContent` and replaces only `renderEmojiReactions`. `ExistingAppChat` uses your Sendbird application ID and the signed-in user's ID and access token.
 
-The panels stay side by side in UIKit desktop mode. Pass your provider's `breakpoint` to stack the panels when UIKit enters mobile mode. The mobile back button returns to the list. Try `?wrapper&breakpoint=768px` in the demo.
+The panels stay side by side in UIKit desktop mode. Pass your provider's `breakpoint` to stack the panels when UIKit enters mobile mode. The mobile Back button returns to the list. Widen the viewport into desktop mode to reopen the selected channel. Try `?wrapper&breakpoint=768px` in the demo.
 
 To translate the Like button’s accessible name, set `FEEDBACK_LIKE` in the provider’s `stringSet`. The name includes the current count.
 
@@ -41,6 +41,6 @@ Register `like` in your application's emoji set or use a key you already registe
 
 Before the browser runs, the smoke test asserts that every `@sendbird/*` import in these recipes is in the installed package's `exports` map, that the legacy `Channel`, `ChannelList`, their `context` subpaths and `App` are still published, that `ui/MessageBody` is not, and that the installed versions match the pins. At 1280px and 390px against the production build: the stock preview, body and timestamp render, the Like button adds and removes through `toggleReaction`, mixed and heart-only reactions keep the stock row, the stock preview selects, and the stock composer sends the draft.
 
-[fixture.tsx](fixture.tsx) records reactions, selection and send locally. A separate synthetic SDK session mounts `ExistingAppChat` and checks that a draft sends once to the selected channel. The mounted recipe keeps two columns in desktop mode at both widths, and at 700px with a 768px breakpoint it stacks the panels and lets the user return to the list. Authentication and persistence require a live test app.
+[fixture.tsx](fixture.tsx) records reactions, selection and send locally. A separate synthetic SDK session mounts `ExistingAppChat` and checks that a draft sends once to the selected channel. The mounted recipe keeps two columns in desktop mode at both widths, and at 700px with a 768px breakpoint it stacks the panels and lets the user return to the list. Resizing across that breakpoint preserves the selected channel, including after mobile Back. Authentication and persistence require a live test app.
 
 [Customization](https://sendbird.com/docs/chat/uikit/v3/react/customization) · [Reactions](https://sendbird.com/docs/chat/uikit/v3/react/features/reactions)
