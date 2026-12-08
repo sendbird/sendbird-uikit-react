@@ -2,9 +2,14 @@ import React, { useCallback } from 'react';
 import DOMPurify from 'dompurify';
 
 import { insertTemplateToDOM } from './insertTemplate';
-import { sanitizeString } from '../../utils';
+import { NodeNames, NodeTypes } from '../../const';
 import { DynamicProps } from './types';
 import { domToMessageTemplate, getLeafNodes, getUsersFromWords, hasMention } from './utils';
+
+function isTrailingLineBreak(node: ChildNode | null): node is ChildNode {
+  if (!node || node.nextSibling) return false;
+  return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && node.textContent === '\n');
+}
 
 function pasteContentAtCaret(content: string) {
   const selection = window.getSelection(); // Get the current selection
@@ -16,6 +21,9 @@ function pasteContentAtCaret(content: string) {
     // Create a new text node with the content and a Zero-width space
     const textNode = document.createTextNode(content + '\u200B');
     range.insertNode(textNode); // Insert the new text node at the caret position
+
+    const nextNode = textNode.nextSibling;
+    if (isTrailingLineBreak(nextNode)) nextNode.remove();
 
     // Move the caret to the end of the inserted content
     range.setStart(textNode, textNode.length);
@@ -59,7 +67,7 @@ export function usePaste({
 
     // 1. Simple text paste: no HTML present
     if (!html) {
-      pasteContentAtCaret(sanitizeString(text));
+      pasteContentAtCaret(text);
       setIsInput(true);
       return;
     }
@@ -71,7 +79,7 @@ export function usePaste({
 
     if (!hasMention(pasteNode)) {
       // No mention, paste as plain text
-      pasteContentAtCaret(sanitizeString(text));
+      pasteContentAtCaret(text);
       pasteNode.remove();
       setIsInput(true);
       return;
