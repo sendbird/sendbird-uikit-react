@@ -33,6 +33,8 @@ The desktop menu also uses the stock rendering when UIKit supplies `onMoveToPare
 
 `renderMenuItems` receives stock item components. The extension keeps UIKit 3.20.1's order and visibility rules for the supported messages, including ownership for Edit and Delete and `enableMarkAsUnread` for Mark as unread. With reactions enabled, the mobile menu is a bottom sheet. Its new item is a native button that supports Enter and Space. Copy [copy-id.css](copy-id.css) with `integration.tsx`; the integration imports it to keep the extended sheet scrollable in a short viewport. Desktop and the mobile context menu use UIKit's `MenuItem`.
 
+When upgrading UIKit, recheck the copied menu conditions and item order against the new version’s desktop and mobile menus.
+
 Pass an optional `onCopyResult` to `ChannelWithCopyMessageId` to show feedback in your app. It receives `{ messageId, copied }` from either menu. The browser Clipboard API needs HTTPS or localhost. If the write fails, the menu stays open and the callback receives `copied: false`.
 
 ## What the smoke test checks

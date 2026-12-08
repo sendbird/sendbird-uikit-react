@@ -19,9 +19,8 @@
 .migration-example > .sendbird-channel-list { width: auto; min-width: 0; }
 .migration-example > .sendbird-conversation { min-width: 0; }
 
-@media (max-width: 600px) {
-  .migration-example {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(120px, 30%) minmax(0, 1fr);
-  }
+.sendbird--mobile-mode .migration-example {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(120px, 30%) minmax(0, 1fr);
 }
+.sendbird--mobile-mode .migration-example > .sendbird-channel-list:only-child { grid-row: 1 / -1; }

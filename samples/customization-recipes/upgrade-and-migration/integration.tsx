@@ -40,19 +40,23 @@ type ChatSession = {
   accessToken: string;
 };
 
-export function ExistingAppChat({ appId, userId, accessToken, configureSession, theme }: ChatSession &
-  Pick<ComponentProps<typeof SendbirdProvider>, 'configureSession' | 'theme'>) {
-  const [channelUrl, setChannelUrl] = useState('');
+export function ExistingAppChat({ appId, userId, accessToken, configureSession, theme, breakpoint }: ChatSession &
+  Pick<ComponentProps<typeof SendbirdProvider>, 'configureSession' | 'theme' | 'breakpoint'>) {
+  // Keep the mobile list open after Back while preserving UIKit's initial and desktop auto-selection.
+  const [channelUrl, setChannelUrl] = useState<string | null>('');
   return (
-    <SendbirdProvider appId={appId} userId={userId} accessToken={accessToken} configureSession={configureSession} theme={theme}>
+    <SendbirdProvider appId={appId} userId={userId} accessToken={accessToken} configureSession={configureSession}
+      theme={theme} breakpoint={breakpoint}>
       <div className="migration-example">
         <GroupChannelList
           onChannelSelect={channel => setChannelUrl(channel?.url ?? '')}
           onChannelCreated={channel => setChannelUrl(channel.url)}
-          selectedChannelUrl={channelUrl}
+          selectedChannelUrl={channelUrl ?? ''}
+          disableAutoSelect={channelUrl === null}
         />
         {channelUrl && <GroupChannel
           channelUrl={channelUrl}
+          onBackClick={() => setChannelUrl(null)}
           renderMessageContent={props => <ChatMessage {...props} />}
         />}
       </div>

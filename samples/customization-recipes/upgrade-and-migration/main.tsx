@@ -17,7 +17,8 @@ function MountedRecipe() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const configureSession = useGroupChannelFixtureSession(operation => setOperations(current => [...current, operation]), 1, { like: true });
   return <main aria-label="Mounted upgrade recipe">
-    <ExistingAppChat appId={fixtureAppId} userId="self" accessToken="synthetic-fixture" configureSession={configureSession} theme={theme} />
+    <ExistingAppChat appId={fixtureAppId} userId="self" accessToken="synthetic-fixture" configureSession={configureSession}
+      theme={theme} breakpoint={params.get('breakpoint') ?? undefined} />
     <output className="log" data-testid="mounted-operations">{JSON.stringify(operations)}</output>
   </main>;
 }

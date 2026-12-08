@@ -6,7 +6,7 @@ Brand the conversation body in two steps: scoped theme variables for colors and 
 
 From `samples/customization-recipes`, run `npm ci` and `npm run dev`, then open `http://127.0.0.1:5173/theme-variables-and-css/`.
 
-Switch between **UIKit default**, **Theme variables** and **Variables and CSS**. Compare the accent icon inside the chat with the one outside it. Click the heart on the last message to add or remove your local reaction. This demo also toggles it when you focus it and press Enter or Space; that keyboard handling comes from [fixture.tsx](fixture.tsx), not from UIKit. Then type and send a message with the native composer, or attach a file to see the stock preview.
+Switch between **UIKit default**, **Theme variables** and **Variables and CSS**. Compare the accent icon inside the chat with the one outside it. Click the heart on the last message to toggle the reaction. Then send a message or attach a file with the stock composer.
 
 ## Public API
 
@@ -41,6 +41,6 @@ With the recipe's scope, these surfaces keep the colors and font declared above 
 
 At 1280px and 390px, a separate fixture mounts the copyable wrapper's real `GroupChannel` and checks that a long list scrolls within the height provided by `theme.css`. The three-message fixture shows how variables change bubble colors, font and the in-scope accent only, and leave radius and padding at the defaults. The CSS step sets 12px radius, 12px × 16px padding and 16px/24px text including links, mentions and the edited label, keeps a `12px 12px 0 0` radius on the bubble above a reaction row, and the composer placeholder reaches at least 4.5:1 contrast. The composer stays 56px tall before and after typing, shows the focus color, and its native Send reaches the fixture. The wrapper also reserves the same left-side space as stock UIKit when the provider sets RTL. After the staged PNG thumbnail decodes, the smoke compares the branded composer, preview, placeholder and Send positions with stock. It checks that the placeholder sits below the preview and Send delivers the file.
 
-Fixture-only: [fixture.tsx](fixture.tsx) applies the same classes to `MessageContent` for three synthetic messages, one with a heart reaction, and the stock `MessageInputWrapper` over a local channel store. The separate copyable wrapper always renders `GroupChannel`. The fixture also routes Enter and Space on the heart to the same local toggle. In UIKit 3.20.1 the stock heart receives focus but does not respond to these keys, so with the copyable [integration.tsx](integration.tsx) it responds to clicks only. The smoke test checks the heart count changes from 1 to 2 and back to 1 with clicks and with the fixture's keyboard handling. It also checks the desktop tooltip names Alex. Reactions stay in local state. Dark theme and other message types are not covered.
+[fixture.tsx](fixture.tsx) uses three synthetic messages and stores reactions locally. It adds Enter and Space handling to demonstrate the toggle. The copyable wrapper uses UIKit 3.20.1’s click-only reaction activation. This recipe covers light-theme text messages.
 
 [Color resources](https://sendbird.com/docs/chat/uikit/v3/react/theme-and-style-resources/color-resources) · [Theme resources](https://sendbird.com/docs/chat/uikit/v3/react/theme-and-style-resources/theme-resources)

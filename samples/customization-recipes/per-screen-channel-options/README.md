@@ -14,7 +14,7 @@ From `samples/customization-recipes`, run `npm ci` and `npm run dev`, then open 
 
 [integration.tsx](integration.tsx) renders each screen as a `GroupChannelProvider` from `@sendbird/uikit-react/GroupChannel/context` with its own `isReactionEnabled`, `replyType` and `filterEmojiCategoryIds`, plus `GroupChannelUI`. Keep one `SendbirdProvider` at your app root; mentions and other app-level options still come from it.
 
-Known limits in UIKit 3.20.1: changing `filterEmojiCategoryIds` on a mounted screen does not refresh that screen's reaction picker. Treat each category preset as static per mount. To apply a new preset, change the screen's `key`, as `ChannelScreen` does. Remounting resets that screen's draft and scroll position. When `SendbirdProvider` has a `breakpoint` that activates mobile mode, the mobile message and emoji bottom sheets offer the full emoji catalog instead of applying `filterEmojiCategoryIds`. The message sheet initially shows one row, with More revealing the rest. This fixture does not set `breakpoint`, so its picker stays on the desktop path at both tested widths. The provider settings also depend on the reactions feature of your application and on the message and channel permissions. Use category IDs that exist in your application's emoji catalog.
+Use category IDs from your app’s emoji catalog. In UIKit 3.20.1, apply a new `filterEmojiCategoryIds` preset by changing the screen’s `key`. Remounting resets its draft and scroll position. The desktop picker uses the preset, and the mobile message and emoji sheets show the full catalog. Reactions still depend on your app settings and channel permissions.
 
 ## What the smoke test checks
 

@@ -1821,6 +1821,39 @@ const scenarios = {
       await unliked.click();
       await expectDarkBackground(page.getByRole('button', { name: 'Like 2', pressed: true, exact: true }), 'rgb(44, 44, 44)');
     });
+    await step('the migration layout follows UIKit mode at narrow and wide widths', async () => {
+      const list = page.locator('.migration-example > .sendbird-channel-list');
+      const conversation = page.locator('.migration-example > .sendbird-conversation');
+      const back = conversation.locator('.sendbird-chat-header__icon_back');
+      await page.goto(`${url}?wrapper`);
+      await conversation.getByText('Original message A', { exact: true }).waitFor();
+      const desktopList = await list.boundingBox();
+      const desktopConversation = await conversation.boundingBox();
+      assert.equal(await back.count(), 0);
+      assert.equal(desktopConversation.y, desktopList.y, 'desktop UIKit should keep both panels side by side');
+      assert.ok(desktopConversation.x >= desktopList.x + desktopList.width);
+
+      if (width === 390) {
+        const viewport = page.viewportSize();
+        try {
+          await page.setViewportSize({ ...viewport, width: 700 });
+          await page.goto(`${url}?wrapper&breakpoint=768px`);
+          await back.waitFor();
+          const mobileList = await list.boundingBox();
+          const mobileConversation = await conversation.boundingBox();
+          assert.equal(mobileConversation.x, mobileList.x, 'mobile UIKit should stack both panels');
+          assert.ok(mobileConversation.y >= mobileList.y + mobileList.height);
+
+          await back.click();
+          await conversation.waitFor({ state: 'detached' });
+          assert.ok(await list.evaluate(node => node.clientHeight >= node.parentElement.clientHeight * .95));
+          await list.getByText('Conversation B', { exact: true }).click();
+          await conversation.getByText('Original message B', { exact: true }).waitFor();
+        } finally {
+          await page.setViewportSize(viewport);
+        }
+      }
+    });
   },
 };
 

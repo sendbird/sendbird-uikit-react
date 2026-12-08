@@ -18,9 +18,9 @@ Add `?theme=dark` to open the fixture with a dark UIKit provider. Both history l
 
 - `JumpToLatest` reads `state.isScrollBottomReached` and `state.hasNext()` and calls `actions.scrollToBottom(false)` from `useGroupChannel` (`@sendbird/uikit-react/GroupChannel/context`). Like the stock scroll button, it is disabled only at the bottom when no newer messages remain. The button keeps keyboard focus and uses `aria-disabled` with a guarded click. `hasNext` joins the context state after the provider's first render, so the example calls it as `state.hasNext?.()`. Render it inside the `GroupChannelProvider` that owns the message list.
 - `BrandedComposer` passes `renderSendMessageIcon` to `MessageInputWrapper`. The renderer supplies only the button's contents, so include accessible text such as the visually hidden "Send". Copy [jump.css](jump.css) with `integration.tsx`; the integration imports it for the icon, hidden label, disabled colors and conversation layout. The renderer takes no arguments, so the CSS uses the native `:disabled` state. UIKit can disable Send in a frozen or muted channel, or when offline with SDK caching disabled.
-- `StockConversation` mounts `BrandedComposer` through `GroupChannelUI` `renderMessageInput` and renders `JumpToLatest` alongside it. It passes an optional `startingPoint` to `GroupChannelProvider` and inherits the app’s reply mode from `SendbirdProvider`. The demo provider enables quotation replies.
+- `StockConversation` forwards supported `GroupChannel` props, including `startingPoint`, `onBackClick` and `replyType`, to `GroupChannelProvider` and `GroupChannelUI`. The wrapper owns `children`, `renderMessageInput` and `renderSendMessageIcon` to mount the branded composer and jump button. Omit `replyType` to inherit the provider’s setting.
 
-In UIKit 3.20.1, `MessageInputWrapper` exposes no handle for submitting its draft from a separate button, and `actions.sendUserMessage` takes `UserMessageCreateParams`, not the draft. If you need your own submit button, own the composer and send with the Chat SDK's `channel.sendUserMessage`, including your own pending, retry, reply and mention handling.
+The branded icon keeps UIKit’s Send button and draft handling. For a separate submit button, keep the draft in your own composer and pass it to the Chat SDK’s `channel.sendUserMessage`.
 
 ## What the smoke test checks
 
