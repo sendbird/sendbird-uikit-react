@@ -1047,10 +1047,16 @@ const scenarios = {
       assert.equal(await card.evaluate(node => getComputedStyle(node).borderTopColor), 'rgba(255, 255, 255, 0.12)');
     });
     const confirmation = page.getByText('Leave this channel?', { exact: true });
+    async function openDesktopLeave(action) {
+      await action.click();
+      await page.getByText('Leave channel', { exact: true }).click();
+      await confirmation.waitFor();
+    }
     async function holdProduct(preview, duringHold) {
       await preview.scrollIntoViewIfNeeded();
       const bounds = await preview.boundingBox();
       assert.ok(bounds);
+      const isMobile = await preview.evaluate(node => Boolean(node.closest('.sendbird--mobile-mode')));
       const session = await page.context().newCDPSession(page);
       try {
         await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -1060,7 +1066,7 @@ const scenarios = {
         if (duringHold) {
           await duringHold();
           await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-        } else if (width === 390) {
+        } else if (isMobile) {
           await confirmation.waitFor();
           await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         } else {
@@ -1084,17 +1090,69 @@ const scenarios = {
       const actions = page.getByRole('group', { name: 'Conversation A actions' });
       assert.equal(await actions.count(), width === 1280 ? 1 : 0);
       await holdProduct(preview);
-      if (width === 1280) {
-        await actions.locator('button').click();
-        await page.getByText('Leave channel', { exact: true }).click();
-      }
-      await page.getByText('Leave this channel?', { exact: true }).waitFor();
+      if (width === 1280) await openDesktopLeave(actions.locator('button'));
+      await confirmation.waitFor();
       await conversation.getByText('Original message B', { exact: true }).waitFor();
       assert.equal(await page.getByTestId('product-operations').textContent(), '');
       await page.getByRole('button', { name: 'Leave', exact: true }).click();
-      await page.getByText('Leave this channel?', { exact: true }).waitFor({ state: 'hidden' });
+      await confirmation.waitFor({ state: 'hidden' });
+      await preview.waitFor({ state: 'detached' });
+      await conversation.getByText('Original message B', { exact: true }).waitFor();
       assert.equal(await page.getByTestId('product-operations').textContent(), 'A: leaveChannel');
     });
+    await step('desktop Leave keeps the selected pane on cancel and opens the next channel on confirm', async () => {
+      await page.goto(`${url}?wrapper${width === 390 ? '&desktop-mode' : ''}`);
+      const pane = page.locator('.product-chat > .sendbird-conversation');
+      const selected = page.getByRole('button', { name: /Conversation A, Product: Fixture lamp/ });
+      const action = page.getByRole('group', { name: 'Conversation A actions' }).locator('button');
+      const operations = page.getByTestId('product-operations');
+      await pane.getByText('SKU LAMP-01', { exact: true }).waitFor();
+      assert.equal(await selected.getAttribute('aria-current'), 'true');
+      await openDesktopLeave(action);
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await confirmation.waitFor({ state: 'hidden' });
+      assert.equal(await operations.textContent(), '');
+      assert.equal(await selected.getAttribute('aria-current'), 'true');
+      assert.ok(await pane.getByText('SKU LAMP-01', { exact: true }).isVisible());
+
+      await openDesktopLeave(action);
+      await page.getByRole('button', { name: 'Leave', exact: true }).click();
+      await selected.waitFor({ state: 'detached' });
+      await confirmation.waitFor({ state: 'hidden' });
+      // The replacement must appear in the conversation pane without clicking the remaining row.
+      await pane.getByText('Original message B', { exact: true }).waitFor();
+      assert.equal(await operations.textContent(), 'A: leaveChannel');
+
+      const next = page.getByRole('link', { name: /Conversation B/ });
+      await next.hover();
+      await openDesktopLeave(next.locator('.sendbird-channel-preview__action button'));
+      await page.getByRole('button', { name: 'Leave', exact: true }).click();
+      await page.getByText('No channels', { exact: true }).waitFor();
+      await pane.waitFor({ state: 'detached' });
+      assert.equal(await operations.textContent(), 'A: leaveChannel, B: leaveChannel');
+    });
+    if (width === 1280) {
+      await step('a rejected desktop Leave keeps the selected channel', async () => {
+        await page.goto(`${url}?wrapper&leave-fails-once`);
+        const selected = page.getByRole('button', { name: /Conversation A, Product: Fixture lamp/ });
+        const action = page.getByRole('group', { name: 'Conversation A actions' }).locator('button');
+        // UIKit 3.20.1's stock desktop modal does not handle this synthetic SDK rejection.
+        await page.evaluate(() => {
+          window.addEventListener('unhandledrejection', event => {
+            if (event.reason?.message !== 'Synthetic leave failure') return;
+            document.body.dataset.leaveRejected = 'true';
+            event.preventDefault();
+          });
+        });
+        await openDesktopLeave(action);
+        await page.getByRole('button', { name: 'Leave', exact: true }).click();
+        await page.locator('body[data-leave-rejected="true"]').waitFor();
+        assert.equal(await page.getByTestId('leave-attempts').textContent(), '1');
+        assert.equal(await page.getByTestId('product-operations').textContent(), '');
+        assert.equal(await selected.getAttribute('aria-current'), 'true');
+        assert.ok(await page.locator('.sendbird-conversation').getByText('SKU LAMP-01', { exact: true }).isVisible());
+      });
+    }
     if (width === 390) {
       await step('the product layout follows the host UIKit mobile mode', async () => {
         const list = page.locator('.product-chat > .sendbird-channel-list');
@@ -1139,19 +1197,35 @@ const scenarios = {
         await conversation.getByText('Original message B', { exact: true }).waitFor();
       });
       await step('leaving the selected product channel returns to the full list', async () => {
-        await page.goto(`${url}?wrapper`);
         const conversation = page.locator('.sendbird-conversation');
-        await conversation.getByText('SKU LAMP-01', { exact: true }).waitFor();
         const selected = page.getByRole('button', { name: /Conversation A, Product: Fixture lamp/ });
-        await holdProduct(selected);
-        await page.getByRole('button', { name: 'Leave', exact: true }).click();
-        await selected.waitFor({ state: 'detached' });
         const other = page.getByRole('link', { name: /Conversation B/ });
-        await other.waitFor();
-        await conversation.waitFor({ state: 'detached' });
-        assert.equal(await page.getByTestId('product-operations').textContent(), 'A: leaveChannel');
-        await other.click();
-        await conversation.getByText('Original message B', { exact: true }).waitFor();
+        const viewport = page.viewportSize();
+        try {
+          for (const [mobileWidth, options] of [[390, ''], [700, '&breakpoint=768px']]) {
+            await page.setViewportSize({ ...viewport, width: mobileWidth });
+            await page.goto(`${url}?wrapper${options}`);
+            await conversation.getByText('SKU LAMP-01', { exact: true }).waitFor();
+            await holdProduct(selected);
+            if (mobileWidth === 390) {
+              await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+              await confirmation.waitFor({ state: 'hidden' });
+              assert.equal(await page.getByTestId('product-operations').textContent(), '');
+              assert.equal(await selected.getAttribute('aria-current'), 'true');
+              assert.ok(await conversation.getByText('SKU LAMP-01', { exact: true }).isVisible());
+              await holdProduct(selected);
+            }
+            await page.getByRole('button', { name: 'Leave', exact: true }).click();
+            await selected.waitFor({ state: 'detached' });
+            await other.waitFor();
+            await conversation.waitFor({ state: 'detached' });
+            assert.equal(await page.getByTestId('product-operations').textContent(), 'A: leaveChannel');
+            await other.click();
+            await conversation.getByText('Original message B', { exact: true }).waitFor();
+          }
+        } finally {
+          await page.setViewportSize(viewport);
+        }
       });
       await step('a new stock preview cancels the open leave dialog and any pending hold', async () => {
         await page.goto(url);
@@ -1184,6 +1258,8 @@ const scenarios = {
         await leave.click();
         await page.getByRole('alert').getByText('Unable to leave this channel. Try again.', { exact: true }).waitFor();
         assert.equal(await confirmation.isVisible(), true);
+        assert.equal(await preview.getAttribute('aria-current'), 'true');
+        assert.ok(await page.locator('.sendbird-conversation').getByText('SKU LAMP-01', { exact: true }).isVisible());
         assert.equal(await page.getByTestId('product-operations').textContent(), '');
         const attempts = page.getByTestId('leave-attempts');
         assert.equal(await attempts.textContent(), '1', 'the initial attempt reached the SDK boundary');

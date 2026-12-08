@@ -156,14 +156,17 @@ export const renderProductPreview = (props: ComponentProps<typeof GroupChannelLi
 
 // Mount inside your authenticated SendbirdProvider. The local page uses the same renderers with fixtures.
 export function ProductChat() {
-  // Returning to the list or leaving the selected channel disables automatic selection.
+  const chat = useRef<HTMLDivElement>(null);
+  // null keeps the mobile list open. undefined lets UIKit choose the next desktop channel.
   const [channelUrl, setChannelUrl] = useState<string | null>();
   return (
-    <div className="product-chat">
+    <div className="product-chat" ref={chat}>
       <GroupChannelList
         selectedChannelUrl={channelUrl ?? ''}
         disableAutoSelect={channelUrl === null}
-        onChannelSelect={channel => setChannelUrl(channel?.url ?? null)}
+        onChannelSelect={channel => setChannelUrl(
+          channel?.url ?? (chat.current?.closest('.sendbird--mobile-mode') ? null : undefined),
+        )}
         onChannelCreated={channel => setChannelUrl(channel.url)}
         renderChannelPreview={renderProductPreview}
       />
