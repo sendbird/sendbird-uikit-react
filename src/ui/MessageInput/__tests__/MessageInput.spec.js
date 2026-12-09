@@ -753,6 +753,11 @@ describe('MessageInput paste (CLNP-8983)', () => {
     expect(params.message).toBe('first pasted\nthird');
   });
 
+  it('keeps the <br> that ends an empty line with text after it', () => {
+    const { params } = sendPasted({ innerHTML: 'first<br><br>third', caret: (el) => [el, 2], text: 'second' });
+    expect(params.message).toBe('first\nsecond\nthird');
+  });
+
   it('keeps a blank line that follows the caret', () => {
     const { params } = sendPasted({ innerHTML: 'first\n\n\n', caret: (el) => [el.firstChild, 6], text: 'second' });
     expect(params.message).toBe('first\nsecond\n\n');
