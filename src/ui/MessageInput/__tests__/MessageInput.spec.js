@@ -758,6 +758,39 @@ describe('MessageInput paste (CLNP-8983)', () => {
     expect(params.message).toBe('first\nsecond\n\n');
   });
 
+  describe('into the edit input', () => {
+    const savePastedEdit = ({ message, selection, text }) => {
+      const onUpdateMessage = vi.fn();
+      render(<MessageInput isEdit message={{ messageId: 1, message }} onUpdateMessage={onUpdateMessage} />);
+      const input = screen.getByRole('textbox');
+      const [start, end = start] = selection(input);
+      const range = document.createRange();
+      range.setStart(...start);
+      range.setEnd(...end);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      pasteText(input, text);
+      fireEvent.click(document.getElementsByClassName('sendbird-message-input--edit-action__save')[0]);
+      expect(onUpdateMessage).toHaveBeenCalledTimes(1);
+      return onUpdateMessage.mock.calls[0][0];
+    };
+
+    it('keeps the trailing newline of the message when pasting at the end of its text', () => {
+      const params = savePastedEdit({ message: 'first\n', selection: (el) => [[el.firstChild, 5]], text: 'second' });
+      expect(params.message).toBe('firstsecond\n');
+    });
+
+    it('keeps the trailing newline of the message when pasting over a selection', () => {
+      const params = savePastedEdit({ message: 'first\n', selection: (el) => [[el.firstChild, 0], [el.firstChild, 5]], text: 'Z' });
+      expect(params.message).toBe('Z\n');
+    });
+
+    it('drops the placeholder when pasting on the empty last line of the message', () => {
+      const params = savePastedEdit({ message: 'first\n\n', selection: (el) => [[el.firstChild, 6]], text: 'second' });
+      expect(params.message).toBe('first\nsecond');
+    });
+  });
+
   describe('with a mention, inserted by a browser that keeps the placeholder <br>', () => {
     const originalExecCommand = document.execCommand;
     let innerTextDescriptor;
@@ -806,6 +839,11 @@ describe('MessageInput paste (CLNP-8983)', () => {
     it('keeps a <br> that has text after it', () => {
       const { params } = sendPasted({ innerHTML: 'first<br>third', caret: (el) => [el, 1], text, html, channel });
       expect(params.message).toBe('firsthi @u1 \nthird');
+    });
+
+    it('keeps a trailing newline when pasting at the end of a line', () => {
+      const { params } = sendPasted({ innerHTML: 'first\n', caret: (el) => [el.firstChild, 5], text, html, channel });
+      expect(params.message).toBe('firsthi @u1 \n');
     });
   });
 });

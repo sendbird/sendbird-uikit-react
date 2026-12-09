@@ -19,6 +19,24 @@ function nodeAfterCaret(range: Range): ChildNode | null {
   return endContainer.childNodes[endOffset] ?? null;
 }
 
+function endsWithLineBreak(node: ChildNode): boolean {
+  return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && (node.textContent ?? '').endsWith('\n'));
+}
+
+function isCaretAtLineStart(): boolean {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return false;
+  const range = selection.getRangeAt(selection.rangeCount - 1);
+  if (!range.collapsed) return false;
+  const { startContainer, startOffset } = range;
+  if (startContainer.nodeType === NodeTypes.TextNode) {
+    if (startOffset > 0) return startContainer.textContent?.[startOffset - 1] === '\n';
+    return !startContainer.previousSibling || endsWithLineBreak(startContainer.previousSibling);
+  }
+  const previousNode = startOffset > 0 ? startContainer.childNodes[startOffset - 1] : null;
+  return !previousNode || endsWithLineBreak(previousNode);
+}
+
 function removeTrailingLineBreakAfterCaret() {
   const selection = window.getSelection();
   if (!selection || selection.rangeCount === 0) return;
@@ -30,6 +48,7 @@ function pasteContentAtCaret(content: string) {
   const selection = window.getSelection(); // Get the current selection
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(selection.rangeCount - 1); // Get the last range
+    const isAtLineStart = isCaretAtLineStart();
 
     range.deleteContents(); // Clear any existing content
 
@@ -45,7 +64,7 @@ function pasteContentAtCaret(content: string) {
     selection.removeAllRanges();
     selection.addRange(range); // Apply the updated selection
 
-    removeTrailingLineBreakAfterCaret();
+    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
   }
 }
 
@@ -105,8 +124,9 @@ export function usePaste({
     const mentionedUsers = channel.isGroupChannel() ? getUsersFromWords(words, channel) : [];
 
     setMentionedUsers(mentionedUsers); // Update mentioned users state
+    const isAtLineStart = isCaretAtLineStart();
     insertTemplateToDOM(words); // Insert mentions and content into the DOM
-    removeTrailingLineBreakAfterCaret();
+    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
     pasteNode.remove();
 
     setIsInput(true);
