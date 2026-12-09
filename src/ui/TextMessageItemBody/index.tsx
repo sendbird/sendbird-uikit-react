@@ -7,6 +7,7 @@ import { getClassName, isEditedMessage } from '../../utils';
 import { LocalizationContext } from '../../lib/LocalizationContext';
 import { tokenizeMessage } from '../../modules/Message/utils/tokens/tokenize';
 import TextFragment from '../../modules/Message/components/TextFragment';
+import { decodeSanitizedString } from '../MessageInput/utils';
 import { TEXT_MESSAGE_BODY_CLASSNAME } from './consts';
 
 interface Props {
@@ -38,7 +39,7 @@ export default function TextMessageItemBody({
     if (isMessageMentioned) {
       return tokenizeMessage({
         mentionedUsers: message?.mentionedUsers ?? undefined,
-        messageText: message?.mentionedMessageTemplate,
+        messageText: decodeSanitizedString(message?.mentionedMessageTemplate),
         includeMarkdown: isMarkdownEnabled,
       });
     }

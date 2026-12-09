@@ -30,6 +30,7 @@ import EmojiReactions from '../../../../ui/EmojiReactions';
 import VoiceMessageItemBody from '../../../../ui/VoiceMessageItemBody';
 import TextFragment from '../../../Message/components/TextFragment';
 import { tokenizeMessage } from '../../../Message/utils/tokens/tokenize';
+import { decodeSanitizedString } from '../../../../ui/MessageInput/utils';
 import MultipleFilesMessageItemBody, { ThreadMessageKind } from '../../../../ui/MultipleFilesMessageItemBody';
 import { useMediaQueryContext } from '../../../../lib/MediaQueryContext';
 import { useThreadMessageKindKeySelector } from '../../../Channel/context/hooks/useThreadMessageKindKeySelector';
@@ -94,7 +95,7 @@ export default function ParentMessageInfoItem({
     if (isMentionedMessage) {
       return tokenizeMessage({
         mentionedUsers: message?.mentionedUsers ?? undefined,
-        messageText: message?.mentionedMessageTemplate,
+        messageText: decodeSanitizedString(message?.mentionedMessageTemplate),
         includeMarkdown: config.groupChannel.enableMarkdownForUserMessage,
       });
     }

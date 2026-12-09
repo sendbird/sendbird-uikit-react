@@ -4,6 +4,11 @@ import { render } from '@testing-library/react';
 import TextMessageItemBody from "../index";
 import { MessageProvider } from '../../../modules/Message/context/MessageProvider';
 
+vi.mock('../../../lib/Sendbird/context/hooks/useSendbird', () => ({
+  __esModule: true,
+  default: () => ({ state: { config: {}, stores: {} } }),
+}));
+
 const createMockMessage = (process) => {
   const mockMessage = {
     message: '',
@@ -178,5 +183,52 @@ describe('ui/TextMessageItemBody', () => {
       </MessageProvider>
     );
     expect(asFragment()).toMatchSnapshot();
+  });
+
+  describe('mention message', () => {
+    const createMentionMessage = (template, message = '') => createMockMessage((mock) => ({
+      ...mock,
+      message,
+      mentionedMessageTemplate: template,
+      mentionedUsers: [{ userId: 'alice', nickname: 'Alice' }],
+    }));
+    const renderBody = (message, isMentionEnabled = true) => render(
+      <MessageProvider message={message}>
+        <TextMessageItemBody message={message} isMentionEnabled={isMentionEnabled} />
+      </MessageProvider>
+    );
+
+    it('should show < and > that the template stores as &#60; and &#62;', () => {
+      const { container } = renderBody(createMentionMessage('@{alice} a &#60; b &#62; c'));
+      expect(container.querySelector('.sendbird-word__mention').textContent).toBe('@Alice');
+      expect(container.textContent).toContain('a < b > c');
+      expect(container.textContent).not.toContain('&#6');
+    });
+
+    it('should show every other & sequence in the template as written', () => {
+      const { container } = renderBody(createMentionMessage('@{alice} &lt; &amp; &#38; ?a=1&region=us Q&A'));
+      expect(container.textContent).toContain('&lt; &amp; &#38; ?a=1&region=us Q&A');
+    });
+
+    it('should show a tag stored in the template as text', () => {
+      const { container } = renderBody(createMentionMessage('@{alice} &#60;img src=x onerror=alert(1)&#62;'));
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+    });
+
+    it('should end a link where < follows it, as in a message without mentions', () => {
+      const { container } = renderBody(createMentionMessage('@{alice} see https://example.com/x&#60;y&#62;'));
+      const links = container.querySelectorAll('a.sendbird-link-label');
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('href')).toBe('https://example.com/x');
+      expect(links[0].textContent).toBe('https://example.com/x');
+      expect(container.textContent).toContain('https://example.com/x<y>');
+    });
+
+    it('should show the message text as written when mentions are off', () => {
+      const { container } = renderBody(createMentionMessage('@{alice} a &#60; b', '@Alice a &#60; b'), false);
+      expect(container.querySelector('.sendbird-word__mention')).toBeNull();
+      expect(container.textContent).toContain('@Alice a &#60; b');
+    });
   });
 });

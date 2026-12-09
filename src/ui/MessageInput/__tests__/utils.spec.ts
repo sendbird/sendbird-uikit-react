@@ -1,5 +1,11 @@
 import jsdom from 'jsdom';
-import { extractTextAndMentions, nodeListToArray, sanitizeString, stripZeroWidthSpace } from '../utils';
+import {
+  decodeSanitizedString,
+  extractTextAndMentions,
+  nodeListToArray,
+  sanitizeString,
+  stripZeroWidthSpace,
+} from '../utils';
 
 describe('MessageInputUtils/nodeListToArray', () => {
   it('should convert node list to array', () => {
@@ -88,6 +94,28 @@ describe('Utils/sanitizeString', () => {
     const input = 'Hello\u200BWorld'; // Zero-width space (U+200B)
     const expectedOutput = 'Hello\u200BWorld';
     expect(sanitizeString(input)).toBe(expectedOutput);
+  });
+});
+
+describe('Utils/decodeSanitizedString', () => {
+  it('should turn &#60; and &#62; back into < and >', () => {
+    expect(decodeSanitizedString('a &#60; b &#62; c &#60;&#60;&#62;&#62;')).toBe('a < b > c <<>>');
+  });
+
+  it('should restore what sanitizeString encoded', () => {
+    const input = '<p>안녕 & Hello 🙂</p> a<b>c';
+    expect(decodeSanitizedString(sanitizeString(input))).toBe(input);
+  });
+
+  it('should leave every other & sequence as written', () => {
+    const input = '&lt; &gt; &amp; &#38; &#600; &#60 &#x3C; ?a=1&region=us&param=2 Q&A';
+    expect(decodeSanitizedString(input)).toBe(input);
+  });
+
+  it('should return an empty string for an empty or missing input', () => {
+    expect(decodeSanitizedString('')).toBe('');
+    expect(decodeSanitizedString(undefined)).toBe('');
+    expect(decodeSanitizedString(null as any)).toBe('');
   });
 });
 
