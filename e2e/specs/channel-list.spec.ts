@@ -1,6 +1,10 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures';
-import { appPath } from '../utils/env';
+import { appPath, runTag } from '../utils/env';
+import * as platform from '../utils/platform';
+
+const UNREAD_COUNT = '.sendbird-channel-preview__content__lower__unread-message-count';
+const LONG_PREVIEW = 'a preview long enough to wrap onto the second line, so the unread badge beside it narrows the text';
 
 test.describe('group channel list', () => {
   // B1
@@ -56,5 +60,73 @@ test.describe('group channel list', () => {
     // Confirm leave in the modal
     await page.getByRole('button', { name: /^leave$/i }).last().click({ timeout: 5_000 });
     await expect(page.locator('.sendbird-channel-preview')).toHaveCount(0, { timeout: 10_000 });
+  });
+
+  test('hides the unread badge in place while the row is hovered, leaving its spot to the menu button (CLNP-9109)', async ({
+    page, workerUser, secondUser, createChannel,
+  }) => {
+    const unreadName = `[e2e] hover-unread-${runTag}`;
+    const unreadCh = await createChannel({ name: unreadName, memberIds: [secondUser.userId] });
+    await platform.sendMessage(unreadCh.url, secondUser.userId, LONG_PREVIEW);
+    await createChannel({ name: `[e2e] hover-active-${runTag}`, memberIds: [secondUser.userId] });
+    await page.goto(appPath('/group_channel', { userId: workerUser.userId }));
+
+    const row = page.locator('.sendbird-channel-preview').filter({ hasText: unreadName });
+    const unreadCount = row.locator(UNREAD_COUNT);
+    const lastMessage = row.locator('.sendbird-channel-preview__content__lower__last-message');
+    await expect(unreadCount.locator('.sendbird-badge')).toBeVisible({ timeout: 20_000 });
+    const widthBefore = (await lastMessage.boundingBox())?.width;
+
+    await row.hover();
+    await expect(row.locator('.sendbird-channel-preview__action .sendbird-iconbutton')).toBeVisible();
+    await expect(unreadCount).toBeHidden();
+    expect((await lastMessage.boundingBox())?.width).toBe(widthBefore);
+
+    await page.mouse.move(0, 0);
+    await expect(unreadCount.locator('.sendbird-badge')).toBeVisible();
+  });
+
+  test('keeps the unread badge on hover when the channel action renders no menu button (CLNP-9109)', async ({
+    page, workerUser, secondUser, createChannel,
+  }) => {
+    const unreadName = `[e2e] hover-unread-no-menu-${runTag}`;
+    const unreadCh = await createChannel({ name: unreadName, memberIds: [secondUser.userId] });
+    await platform.sendMessage(unreadCh.url, secondUser.userId, LONG_PREVIEW);
+    await createChannel({ name: `[e2e] hover-active-no-menu-${runTag}`, memberIds: [secondUser.userId] });
+    await page.goto(appPath('/group_channel', { userId: workerUser.userId }));
+
+    const row = page.locator('.sendbird-channel-preview').filter({ hasText: unreadName });
+    const badge = row.locator(UNREAD_COUNT).locator('.sendbird-badge');
+    await expect(badge).toBeVisible({ timeout: 20_000 });
+    await row.locator('.sendbird-channel-preview__action .sendbird-iconbutton')
+      .evaluate((el) => el.classList.remove('sendbird-iconbutton'));
+    await expect(row.locator('.sendbird-channel-preview__action .sendbird-iconbutton')).toHaveCount(0);
+    const background = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const idleBackground = await background();
+
+    await row.hover();
+    await expect.poll(background).not.toBe(idleBackground);
+    await expect(badge).toBeVisible();
+  });
+
+  test('keeps the unread badge on hover in the mobile layout, which has no menu button (CLNP-9109)', async ({
+    page, workerUser, secondUser, createChannel,
+  }) => {
+    const unreadName = `[e2e] hover-unread-mobile-${runTag}`;
+    const unreadCh = await createChannel({ name: unreadName, memberIds: [secondUser.userId] });
+    await platform.sendMessage(unreadCh.url, secondUser.userId, LONG_PREVIEW);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(appPath('/group_channel', { userId: workerUser.userId, breakpoint: 'true' }));
+
+    const row = page.locator('.sendbird-channel-preview').filter({ hasText: unreadName });
+    const badge = row.locator(UNREAD_COUNT).locator('.sendbird-badge');
+    await expect(badge).toBeVisible({ timeout: 20_000 });
+    const background = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const idleBackground = await background();
+
+    await row.hover();
+    await expect.poll(background).not.toBe(idleBackground);
+    await expect(row.locator('.sendbird-channel-preview__action')).toHaveCount(0);
+    await expect(badge).toBeVisible();
   });
 });

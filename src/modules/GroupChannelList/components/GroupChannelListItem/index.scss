@@ -164,8 +164,8 @@
       display: none;
     }
 
-    .sendbird-channel-preview__content__lower__unread-message-count {
-      display: none;
+    &:has(.sendbird-channel-preview__action .sendbird-iconbutton) .sendbird-channel-preview__content__lower__unread-message-count {
+      visibility: hidden;
     }
   }
 }

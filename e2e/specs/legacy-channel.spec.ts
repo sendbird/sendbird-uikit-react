@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures';
 import { messageByText, openFirstGroupChannel, sendText } from '../utils/actions';
 import { SERVER_RESPONSE_TIMEOUT } from '../utils/constants';
+import { appPath, runTag } from '../utils/env';
 import * as platform from '../utils/platform';
 
 test.describe('group channel — legacy modules', () => {
@@ -19,5 +20,26 @@ test.describe('group channel — legacy modules', () => {
     const text = `[legacy] sent ${Date.now()}`;
     await sendText(page, text);
     await expect(messageByText(page, text)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+  });
+
+  test('hides the unread badge while a legacy ChannelList row is hovered (CLNP-9109)', async ({
+    page, workerUser, secondUser, createChannel,
+  }) => {
+    const unreadName = `[e2e] legacy-hover-unread-${runTag}`;
+    const unreadCh = await createChannel({ name: unreadName, memberIds: [secondUser.userId] });
+    await platform.sendMessage(unreadCh.url, secondUser.userId, `[legacy-hover] ${runTag}`);
+    await createChannel({ name: `[e2e] legacy-hover-active-${runTag}`, memberIds: [secondUser.userId] });
+    await page.goto(appPath('/group_channel', { userId: workerUser.userId, enableLegacyChannelModules: 'true' }));
+
+    const row = page.locator('.sendbird-channel-preview').filter({ hasText: unreadName });
+    const unreadCount = row.locator('.sendbird-channel-preview__content__lower__unread-message-count');
+    await expect(unreadCount.locator('.sendbird-badge')).toBeVisible({ timeout: 20_000 });
+
+    await row.hover();
+    await expect(row.locator('.sendbird-channel-preview__action .sendbird-iconbutton')).toBeVisible();
+    await expect(unreadCount).toBeHidden();
+
+    await page.mouse.move(0, 0);
+    await expect(unreadCount.locator('.sendbird-badge')).toBeVisible();
   });
 });

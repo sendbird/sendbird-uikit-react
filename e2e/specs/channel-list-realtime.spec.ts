@@ -13,6 +13,7 @@ test.describe('group channel list — realtime (2nd-user)', () => {
     await createChannel({ name: '[e2e] b5-newer', memberIds: [secondUser.userId] });
     await page.goto(appPath('/group_channel', { userId: workerUser.userId }));
     await page.locator('.sendbird-channel-preview').first().click({ timeout: 30_000 });
+    await page.mouse.move(0, 0);
 
     // secondUser connects and sends a message in the older channel
     await secondPage.goto(appPath('/group_channel', { userId: secondUser.userId }));
@@ -43,6 +44,7 @@ test.describe('group channel list — realtime (2nd-user)', () => {
     await expect(unreadPreview.locator('[class*="unread-message-count"]')).toBeVisible({ timeout: 20_000 });
     // Open unreadCh → badge should disappear
     await unreadPreview.click();
+    await page.mouse.move(0, 0);
     await expect(page.locator('.sendbird-conversation')).toBeVisible({ timeout: 10_000 });
     await expect(
       page.locator('.sendbird-channel-preview--active').locator('[class*="unread-message-count"]'),
@@ -158,6 +160,7 @@ test.describe('group channel list — realtime (2nd-user)', () => {
     await page.goto(appPath('/group_channel', { userId: workerUser.userId, groupChannel_enableMention: 'true' }));
     await page.locator('.sendbird-channel-preview').filter({ hasText: `[e2e] b12-active-${runTag}` })
       .click({ timeout: 30_000 });
+    await page.mouse.move(0, 0);
 
     await secondPage.goto(appPath('/group_channel', { userId: secondUser.userId, groupChannel_enableMention: 'true' }));
     await secondPage.locator('.sendbird-channel-preview').filter({ hasText: `[e2e] b12-mention-${runTag}` })
