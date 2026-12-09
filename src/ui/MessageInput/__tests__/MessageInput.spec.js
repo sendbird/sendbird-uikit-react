@@ -758,6 +758,15 @@ describe('MessageInput paste (CLNP-8983)', () => {
     expect(params.message).toBe('first\nsecond\n\n');
   });
 
+  it('drops the trailing newline when an empty text node left by an earlier paste follows it', () => {
+    const caret = (el) => {
+      el.append('firsta\u200B', '\n', '\n', '');
+      return [el.childNodes[2], 0];
+    };
+    const { params } = sendPasted({ caret, text: 'second' });
+    expect(params.message).toBe('firsta\nsecond');
+  });
+
   describe('into the edit input', () => {
     const savePastedEdit = ({ message, selection, text }) => {
       const onUpdateMessage = vi.fn();

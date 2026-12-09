@@ -201,4 +201,24 @@ test.describe('group channel — paste', () => {
     await expect(messageByText(page, first)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
     expect(await platform.getLatestMessageText(channel.url)).toBe(`${first}\n${second}`);
   });
+
+  test('adds no line break when pasting again on a new line after an earlier paste (CLNP-8983)', async ({ page, workerUser, createChannel }) => {
+    const channel = await createChannel();
+    await openFirstGroupChannel(page, { userId: workerUser.userId });
+    const first = `[e2e-paste-twice] ${Date.now()}`;
+    const pasted = ' pasted';
+    const second = 'second line';
+
+    const input = composer(page);
+    await input.click();
+    await input.pressSequentially(first);
+    await pasteAtCaret(input, { text: pasted });
+    await input.press('Shift+Enter');
+    await expect.poll(() => innerHtml(input)).toBe(`${first}${pasted}\u200B\n\n`);
+    await pasteAtCaret(input, { text: second });
+    await input.press('Enter');
+
+    await expect(messageByText(page, first)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    expect(await platform.getLatestMessageText(channel.url)).toBe(`${first}${pasted}\n${second}`);
+  });
 });

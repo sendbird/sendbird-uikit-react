@@ -6,8 +6,16 @@ import { NodeNames, NodeTypes } from '../../const';
 import { DynamicProps } from './types';
 import { domToMessageTemplate, getLeafNodes, getUsersFromWords, hasMention } from './utils';
 
+function isLastNonEmptyNode(node: ChildNode): boolean {
+  let nextNode = node.nextSibling;
+  while (nextNode?.nodeType === NodeTypes.TextNode && nextNode.textContent === '') {
+    nextNode = nextNode.nextSibling;
+  }
+  return !nextNode;
+}
+
 function isTrailingLineBreak(node: ChildNode | null): node is ChildNode {
-  if (!node || node.nextSibling) return false;
+  if (!node || !isLastNonEmptyNode(node)) return false;
   return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && node.textContent === '\n');
 }
 
