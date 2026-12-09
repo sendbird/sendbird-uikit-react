@@ -123,7 +123,7 @@ const ThreadMessageInput = (
     },
   });
 
-  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel);
+  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, true, logger);
 
   // Submit handler. Files and body text do not coexist: when files are
   // present, the composer's text is suppressed at the UI level and again

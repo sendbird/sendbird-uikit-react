@@ -1,11 +1,20 @@
 import { renderHook, act } from '@testing-library/react';
 import { useTypingLifecycle } from '../useTypingLifecycle';
+import { rejectionsDuring } from '../../utils/testMocks/rejections';
 
 const makeChannel = (url = 'channel-a') => ({
   url,
   startTyping: vi.fn(),
   endTyping: vi.fn(),
 });
+
+const makeLogger = () => ({
+  info: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
+});
+
+const connectionRequired = () => new Error('Connection is required.');
 
 describe('useTypingLifecycle', () => {
   it('startTyping calls channel.startTyping', () => {
@@ -172,6 +181,127 @@ describe('useTypingLifecycle', () => {
       // startTyping target), not the original.
       expect(original.endTyping).not.toHaveBeenCalled();
       expect(refreshed.endTyping).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('when a typing request fails', () => {
+    it('logs a startTyping rejection and still sends endTyping on unmount', async () => {
+      const channel = makeChannel();
+      const error = connectionRequired();
+      channel.startTyping.mockRejectedValue(error);
+      const logger = makeLogger();
+      const { result, unmount } = renderHook(() => useTypingLifecycle(channel, true, logger));
+
+      act(() => result.current.startTyping());
+
+      await vi.waitFor(() => {
+        expect(logger.warning).toHaveBeenCalledWith('useTypingLifecycle: startTyping failed', { error });
+      });
+
+      unmount();
+
+      expect(channel.endTyping).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs an endTyping rejection from stopTyping and does not resend endTyping on unmount', async () => {
+      const channel = makeChannel();
+      const error = connectionRequired();
+      channel.endTyping.mockRejectedValue(error);
+      const logger = makeLogger();
+      const { result, unmount } = renderHook(() => useTypingLifecycle(channel, true, logger));
+
+      act(() => result.current.startTyping());
+      act(() => result.current.stopTyping());
+
+      await vi.waitFor(() => {
+        expect(logger.warning).toHaveBeenCalledWith('useTypingLifecycle: endTyping failed', { error });
+      });
+
+      unmount();
+
+      expect(channel.endTyping).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs an endTyping rejection from the cleanup when the channel changes', async () => {
+      const channelA = makeChannel('a');
+      const channelB = makeChannel('b');
+      const error = connectionRequired();
+      channelA.endTyping.mockRejectedValue(error);
+      const logger = makeLogger();
+      const { result, rerender } = renderHook(
+        ({ channel }) => useTypingLifecycle(channel, true, logger),
+        { initialProps: { channel: channelA } },
+      );
+
+      act(() => result.current.startTyping());
+      rerender({ channel: channelB });
+
+      await vi.waitFor(() => {
+        expect(logger.warning).toHaveBeenCalledWith('useTypingLifecycle: endTyping failed', { error });
+      });
+      expect(channelA.endTyping).toHaveBeenCalledTimes(1);
+      expect(channelB.endTyping).not.toHaveBeenCalled();
+    });
+
+    it('logs an endTyping rejection from the cleanup when active toggles to false', async () => {
+      const channel = makeChannel();
+      const error = connectionRequired();
+      channel.endTyping.mockRejectedValue(error);
+      const logger = makeLogger();
+      const { result, rerender } = renderHook(
+        ({ active }) => useTypingLifecycle(channel, active, logger),
+        { initialProps: { active: true } },
+      );
+
+      act(() => result.current.startTyping());
+      rerender({ active: false });
+
+      await vi.waitFor(() => {
+        expect(logger.warning).toHaveBeenCalledWith('useTypingLifecycle: endTyping failed', { error });
+      });
+      expect(channel.endTyping).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs an endTyping rejection from the cleanup on unmount', async () => {
+      const channel = makeChannel();
+      const error = connectionRequired();
+      channel.endTyping.mockRejectedValue(error);
+      const logger = makeLogger();
+      const { result, unmount } = renderHook(() => useTypingLifecycle(channel, true, logger));
+
+      act(() => result.current.startTyping());
+      unmount();
+
+      await vi.waitFor(() => {
+        expect(logger.warning).toHaveBeenCalledWith('useTypingLifecycle: endTyping failed', { error });
+      });
+      expect(channel.endTyping).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves no unhandled rejection from any call site when no logger is given', async () => {
+      const calls = { startTyping: 0, endTyping: 0 };
+      const channel = {
+        url: 'channel-a',
+        startTyping: () => {
+          calls.startTyping += 1;
+          return Promise.reject(connectionRequired());
+        },
+        endTyping: () => {
+          calls.endTyping += 1;
+          return Promise.reject(connectionRequired());
+        },
+      };
+      const { result, unmount } = renderHook(() => useTypingLifecycle(channel));
+
+      const rejections = await rejectionsDuring(() => {
+        result.current.startTyping();
+        result.current.stopTyping();
+        result.current.startTyping();
+        unmount();
+      });
+
+      expect(rejections).toEqual([]);
+      expect(calls).toEqual({ startTyping: 2, endTyping: 2 });
     });
   });
 });

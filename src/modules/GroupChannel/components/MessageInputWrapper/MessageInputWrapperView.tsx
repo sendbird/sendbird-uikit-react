@@ -203,7 +203,7 @@ export const MessageInputWrapperView = React.forwardRef((
     stashedQuoteMessageRef.current = null;
   }, [currentChannel?.url]);
 
-  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel);
+  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, true, logger);
   useEffect(() => {
     setMentionedUsers(
       mentionedUsers.filter(({ userId }) => {

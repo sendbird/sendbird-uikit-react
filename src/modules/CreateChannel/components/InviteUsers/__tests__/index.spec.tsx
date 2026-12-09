@@ -7,6 +7,7 @@ import { CHANNEL_TYPE } from '../../../types';
 import * as useCreateChannelModule from '../../../context/useCreateChannel';
 import * as useSendbirdModule from '../../../../../lib/Sendbird/context/hooks/useSendbird';
 import { LocalizationContext } from '../../../../../lib/LocalizationContext';
+import { rejectionsDuring } from '../../../../../utils/testMocks/rejections';
 import type { Mock } from 'vitest';
 
 const mockState = {
@@ -293,27 +294,6 @@ describe('InviteUsers', () => {
     expect(container.textContent).toContain('page-1');
     expect(container.textContent).not.toContain('page-2');
   });
-
-  /**
-   * Vitest's worker runs Node with unhandled rejections treated as uncaught exceptions, so a
-   * rejection with no `.catch` surfaces through `uncaughtExceptionMonitor`, not the
-   * `unhandledRejection` event — and only after a real delay, not just a drained microtask queue.
-   * 500ms covers what was measured (~250ms) with margin for slower CI machines.
-   */
-  async function rejectionsDuring(run: () => void | Promise<void>): Promise<unknown[]> {
-    const rejections: unknown[] = [];
-    const onUncaughtException = (reason: unknown) => rejections.push(reason);
-    process.on('uncaughtExceptionMonitor', onUncaughtException);
-    try {
-      await act(async () => {
-        await run();
-        await new Promise((resolve) => { setTimeout(resolve, 500); });
-      });
-    } finally {
-      process.off('uncaughtExceptionMonitor', onUncaughtException);
-    }
-    return rejections;
-  }
 
   it('does not leave an unhandled rejection when the initial fetch fails', async () => {
     const userListQuery = vi.fn(() => ({

@@ -119,7 +119,7 @@ export default function ThreadListItem(props: ThreadListItemProps): React.ReactE
     }));
   }, [mentionedUserIds]);
 
-  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, showEdit);
+  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, showEdit, logger);
 
   // edit input
   const disabled = !(threadListState === ThreadListStateTypes.INITIALIZED)

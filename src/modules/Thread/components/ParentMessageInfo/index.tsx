@@ -133,7 +133,7 @@ export default function ParentMessageInfo({
     }));
   }, [mentionedUserIds]);
 
-  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, showEditInput);
+  const { startTyping, stopTyping } = useTypingLifecycle(currentChannel, showEditInput, logger);
 
   const handleOnDownloadClick = async (e: React.MouseEvent) => {
     if (!onBeforeDownloadFileMessage) return;
