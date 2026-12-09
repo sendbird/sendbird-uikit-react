@@ -21,7 +21,7 @@ import { isContextMenuClosed } from './utils';
 import PUBSUB_TOPICS from '../../../lib/pubSub/topics';
 import { createStore } from '../../../utils/storeManager';
 import { useStore } from '../../../hooks/useStore';
-import { useGroupChannel } from './hooks/useGroupChannel';
+import { isMessageJumpPending, useGroupChannel } from './hooks/useGroupChannel';
 import { ThreadReplySelectType } from './const';
 import type {
   GroupChannelProviderProps,
@@ -223,6 +223,7 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
       }
     },
     onMessagesReceived: (messages) => {
+      if (isMessageJumpPending(groupChannelStore)) return;
       if (isScrollBottomReached
         && isContextMenuClosed()
         // Note: this shouldn't happen ideally, but it happens on re-rendering GroupChannelManager

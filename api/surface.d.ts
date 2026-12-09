@@ -3453,6 +3453,8 @@ import { FileMessage } from '@sendbird/chat/message';
 export declare const isImageMessage: (message: SendableMessageType) => message is FileMessage;
 // ===== #isMOVType =====
 export declare const isMOVType: (type: string) => boolean;
+// ===== #isMessageJumpPending =====
+export declare const isMessageJumpPending: (store: object | null) => boolean;
 // ===== #isMultipleFilesMessage =====
 import { MultipleFilesMessage } from '@sendbird/chat/message';
 export declare const isMultipleFilesMessage: (message?: CoreMessageType) => message is MultipleFilesMessage;

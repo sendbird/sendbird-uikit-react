@@ -333,6 +333,41 @@ describe('useGroupChannel', () => {
           });
         });
       });
+      it('does not throw or scroll when the reloaded messages are all newer than the target (CLNP-8985)', async () => {
+        vi.useFakeTimers();
+        try {
+          const mockScrollPubSub = { publish: vi.fn() };
+          const mockResetWithStartingPoint = vi.fn().mockImplementation(async () => {
+            mockStore.setState((prev) => ({
+              ...prev,
+              messages: [{ createdAt: 2000, messageId: 200 }],
+            } as typeof prev));
+          });
+          const mockStore = createMockStore({
+            messages: [],
+            initialized: true,
+            scrollRef: { current: document.createElement('div') },
+            scrollPubSub: mockScrollPubSub,
+            resetWithStartingPoint: mockResetWithStartingPoint,
+          });
+          const { result } = renderHook(() => useGroupChannel(), {
+            wrapper: createWrapper(mockStore),
+          });
+
+          await act(async () => {
+            await result.current.actions.scrollToMessage(1000, 123, true, true);
+          });
+          expect(() => act(() => {
+            vi.advanceTimersByTime(500);
+          })).not.toThrow();
+
+          expect(mockResetWithStartingPoint).toHaveBeenCalledWith(1000);
+          expect(mockScrollPubSub.publish).not.toHaveBeenCalled();
+          expect(mockStore.getState().animatedMessageId).toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
     it('processes reaction toggle', async () => {
       const mockChannelWithReactions = {
