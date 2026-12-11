@@ -42,7 +42,7 @@ test.describe('group channel — jump to a message off screen', () => {
     const reply = `[sp-quote-api] reply ${Date.now()}`;
     await platform.replyToMessage(channel.url, parentId, workerUser.userId, reply, true);
 
-    await openFirstGroupChannel(page, { userId: workerUser.userId, groupChannel_replyType: 'QUOTE_REPLY' });
+    await openFirstGroupChannel(page, { userId: workerUser.userId, groupChannel_replyType: 'QUOTE_REPLY', localCacheEnabled: 'false' });
     const replyMessage = messageByText(page, reply);
     await expect(replyMessage).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
     await expect(messageById(page, parentId)).toHaveCount(0);

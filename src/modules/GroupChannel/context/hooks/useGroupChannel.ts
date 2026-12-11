@@ -144,10 +144,18 @@ export const useGroupChannel = () => {
       if (topOffset !== null) state.scrollPubSub.publish('scroll', { top: topOffset, animated: scrollAnimated });
       if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
     } else if (state.initialized) {
+      let hasTimedOut = false;
+      let stopWaiting = () => {};
       const isCurrentJump = () => latestScrollRequests.get(store) === jump;
       const finishJump = () => {
+        clearTimeout(waitLimit);
         if (pendingMessageJumps.get(store) === jump) pendingMessageJumps.delete(store);
       };
+      const waitLimit = setTimeout(() => {
+        hasTimedOut = true;
+        stopWaiting();
+        finishJump();
+      }, MESSAGE_JUMP_WAIT_LIMIT);
       pendingMessageJumps.set(store, jump);
       try {
         await state.resetWithStartingPoint(createdAt);
@@ -182,6 +190,7 @@ export const useGroupChannel = () => {
         if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
       };
       setTimeout(() => {
+        if (hasTimedOut) return;
         const message = findClosestMessage();
         if (message) {
           finishJump();
@@ -189,23 +198,16 @@ export const useGroupChannel = () => {
           return;
         }
 
-        const stopWaiting = () => {
-          unsubscribe();
-          clearTimeout(waitLimit);
-        };
-        const unsubscribe = store.subscribe(() => {
+        stopWaiting = store.subscribe(() => {
           if (!findClosestMessage()) return;
           stopWaiting();
+          clearTimeout(waitLimit);
           requestAnimationFrame(() => {
             finishJump();
             const reloadedMessage = findClosestMessage();
             if (reloadedMessage && isCurrentJump()) scrollToClosestMessage(reloadedMessage);
           });
         });
-        const waitLimit = setTimeout(() => {
-          stopWaiting();
-          finishJump();
-        }, MESSAGE_JUMP_WAIT_LIMIT);
       }, 500);
     }
     clickHandler.activate();

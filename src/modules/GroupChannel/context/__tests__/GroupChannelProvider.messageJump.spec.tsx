@@ -1,4 +1,5 @@
 import React from 'react';
+import { onTestFinished } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useGroupChannelMessages } from '@sendbird/uikit-tools';
 import { GroupChannelProvider } from '../GroupChannelProvider';
@@ -279,6 +280,77 @@ describe('GroupChannelProvider jump to a message that is not loaded (CLNP-8985)'
 
     expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
     expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('scrolls to the newest messages again when the jump is still loading at the wait limit', async () => {
+    const view = await renderProvider();
+    resetWithStartingPoint.mockImplementationOnce(() => new Promise(() => {}));
+
+    await act(async () => {
+      view.result.current.actions.scrollToMessage(target.createdAt, target.messageId);
+    });
+    await advance(10000);
+    await receive([...newestPage, message(53)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('does not scroll to the jumped-to message when it arrives after the wait limit', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+
+    await jumpTo(view);
+    await advance(10000);
+    load(view, cachedPage);
+    await advance(FRAME);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('does not scroll to the jumped-to message when the reload finishes after the wait limit', async () => {
+    const view = await renderProvider();
+    let finishLoading = () => {};
+    resetWithStartingPoint.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finishLoading = () => {
+        loadedMessages = cachedPage;
+        hasNextValue = true;
+        resolve();
+      };
+    }));
+
+    await act(async () => {
+      view.result.current.actions.scrollToMessage(target.createdAt, target.messageId);
+    });
+    await advance(10000);
+    await act(async () => {
+      finishLoading();
+    });
+    view.rerender();
+    await advance(500);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('scrolls to the jumped-to message when it arrives within a frame of the wait limit', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+    const nextFrame = vi.spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((callback) => setTimeout(() => callback(0), FRAME) as unknown as number);
+    onTestFinished(() => nextFrame.mockRestore());
+
+    await jumpTo(view);
+    await advance(9995);
+    load(view, cachedPage);
+    await advance(5);
+    await receive([...cachedPage, message(12)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scroll', expect.objectContaining({ top: 0, lazy: false }));
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBe(target.messageId);
   });
 
   it('stops waiting for the jumped-to message once the list is scrolled to the newest messages', async () => {
