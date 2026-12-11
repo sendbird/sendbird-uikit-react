@@ -55,6 +55,14 @@ export interface GroupChannelActions extends MessageActions {
   toggleReaction: (message: SendableMessageType, emojiKey: string, isReacted: boolean) => void;
 }
 
+const MESSAGE_JUMP_WAIT_LIMIT = 10000;
+
+const pendingMessageJumps = new WeakMap<object, object>();
+
+const latestScrollRequests = new WeakMap<object, object>();
+
+export const isMessageJumpPending = (store: object | null): boolean => !!store && pendingMessageJumps.has(store);
+
 export const useGroupChannel = () => {
   const store = useContext(GroupChannelContext);
   if (!store) throw new Error('useGroupChannel must be used within a GroupChannelProvider');
@@ -72,6 +80,8 @@ export const useGroupChannel = () => {
   }, []);
 
   const scrollToBottom = useCallback(async (animated?: boolean) => {
+    pendingMessageJumps.delete(store);
+    latestScrollRequests.delete(store);
     if (!state.scrollRef.current) return;
     setAnimatedMessageId(null);
     setIsScrollBottomReached(true);
@@ -108,6 +118,8 @@ export const useGroupChannel = () => {
     messageFocusAnimated?: boolean,
     scrollAnimated?: boolean,
   ) => {
+    const jump = {};
+    latestScrollRequests.set(store, jump);
     const element = state.scrollRef.current;
     const parentNode = element?.parentNode as HTMLDivElement;
     const clickHandler = {
@@ -132,16 +144,31 @@ export const useGroupChannel = () => {
       if (topOffset !== null) state.scrollPubSub.publish('scroll', { top: topOffset, animated: scrollAnimated });
       if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
     } else if (state.initialized) {
-      await state.resetWithStartingPoint(createdAt);
-      setTimeout(() => {
-        // NOTE: Inside setTimeout callback, the closure-captured `state` is a stale snapshot (before reset).
-        // Use store.getState() to get the latest state (including updated messages) at callback execution time.
-        const currentState = store.getState();
-
-        if (currentState.messages.length === 0) return; // empty channel case.
+      let hasTimedOut = false;
+      let stopWaiting = () => {};
+      const isCurrentJump = () => latestScrollRequests.get(store) === jump;
+      const finishJump = () => {
+        clearTimeout(waitLimit);
+        if (pendingMessageJumps.get(store) === jump) pendingMessageJumps.delete(store);
+      };
+      const waitLimit = setTimeout(() => {
+        hasTimedOut = true;
+        stopWaiting();
+        finishJump();
+      }, MESSAGE_JUMP_WAIT_LIMIT);
+      pendingMessageJumps.set(store, jump);
+      try {
+        await state.resetWithStartingPoint(createdAt);
+      } catch (error) {
+        finishJump();
+        throw error;
+      }
+      const findClosestMessage = () => {
+        // NOTE: This runs after the reset, when the closure-captured `state` is a stale snapshot (before reset).
+        // Use store.getState() to get the latest state (including updated messages) at call time.
         let message = null;
         let distance = Number.MAX_SAFE_INTEGER;
-        for (const it of currentState.messages) {
+        for (const it of store.getState().messages) {
           if (it.createdAt > createdAt) break;
           const diff = Math.abs(it.createdAt - createdAt);
           if (diff < distance) {
@@ -149,7 +176,9 @@ export const useGroupChannel = () => {
             message = it;
           }
         }
-
+        return message;
+      };
+      const scrollToClosestMessage = (message: { createdAt: number }) => {
         const topOffset = getMessageTopOffset(message.createdAt);
         if (topOffset !== null) {
           state.scrollPubSub.publish('scroll', {
@@ -159,6 +188,26 @@ export const useGroupChannel = () => {
           });
         }
         if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
+      };
+      setTimeout(() => {
+        if (hasTimedOut) return;
+        const message = findClosestMessage();
+        if (message) {
+          finishJump();
+          if (isCurrentJump()) scrollToClosestMessage(message);
+          return;
+        }
+
+        stopWaiting = store.subscribe(() => {
+          if (!findClosestMessage()) return;
+          stopWaiting();
+          clearTimeout(waitLimit);
+          requestAnimationFrame(() => {
+            finishJump();
+            const reloadedMessage = findClosestMessage();
+            if (reloadedMessage && isCurrentJump()) scrollToClosestMessage(reloadedMessage);
+          });
+        });
       }, 500);
     }
     clickHandler.activate();

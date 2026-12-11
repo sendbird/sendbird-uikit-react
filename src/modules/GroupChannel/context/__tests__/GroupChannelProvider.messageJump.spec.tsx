@@ -1,0 +1,423 @@
+import React from 'react';
+import { onTestFinished } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { useGroupChannelMessages } from '@sendbird/uikit-tools';
+import { GroupChannelProvider } from '../GroupChannelProvider';
+import { useGroupChannel } from '../hooks/useGroupChannel';
+
+vi.mock('@sendbird/uikit-tools', async () => ({
+  ...(await vi.importActual('@sendbird/uikit-tools')),
+  useGroupChannelMessages: vi.fn(),
+}));
+
+const mockChannel = {
+  url: 'test-channel',
+  members: [],
+  serialize: () => JSON.stringify({ url: 'test-channel' }),
+};
+const mockSdk = {
+  groupChannel: {
+    getChannel: vi.fn().mockResolvedValue(mockChannel),
+    addGroupChannelHandler: vi.fn(),
+    removeGroupChannelHandler: vi.fn(),
+  },
+};
+const mockState = {
+  stores: { sdkStore: { sdk: mockSdk, initialized: true } },
+  config: {
+    logger: { info: vi.fn(), warning: vi.fn(), error: vi.fn() },
+    markAsReadScheduler: { push: vi.fn() },
+    groupChannel: { replyType: 'NONE', threadReplySelectType: 'PARENT' },
+    groupChannelSettings: { enableMessageSearch: true },
+    isOnline: true,
+    pubSub: { subscribe: () => ({ remove: vi.fn() }) },
+  },
+};
+vi.mock('../../../../lib/Sendbird/context/hooks/useSendbird', () => ({
+  __esModule: true,
+  default: vi.fn(() => ({ state: mockState })),
+}));
+
+const message = (id: number) => ({ messageId: id, createdAt: id * 1000, serialize: () => `message-${id}` });
+const newestPage = [message(50), message(51), message(52)];
+const target = message(10);
+const laterTarget = message(30);
+const cachedPage = [message(9), target, message(11)];
+const apiPage = [message(8), message(9), target, message(11), message(12)];
+const PORTAL_IDS = ['sendbird-dropdown-portal', 'sendbird-emoji-list-portal'];
+const FRAME = 16;
+
+let initializedValue: boolean;
+let loadedMessages: unknown[];
+let hasNextValue: boolean;
+const resetWithStartingPoint = vi.fn();
+const dataSource = () => ({
+  initialized: initializedValue,
+  loading: false,
+  refreshing: false,
+  messages: loadedMessages,
+  newMessages: [],
+  hasNext: () => hasNextValue,
+  hasPrevious: () => true,
+  loadPrevious: vi.fn(),
+  loadNext: vi.fn(),
+  resetNewMessages: vi.fn(),
+  resetWithStartingPoint,
+});
+
+const latestOptions = () => vi.mocked(useGroupChannelMessages).mock.calls.at(-1)![2];
+
+const ScrollHost = () => {
+  const { state } = useGroupChannel();
+  return (
+    <div ref={state.scrollRef}>
+      {state.messages.map((it) => <div key={it.messageId} data-sb-created-at={it.createdAt} />)}
+    </div>
+  );
+};
+
+const renderProvider = async ({ strict = false, autoscrollMessageOverflowToTop = false } = {}) => {
+  const wrapper = ({ children }: { children: React.ReactNode }) => {
+    const tree = (
+      <GroupChannelProvider channelUrl="test-channel" autoscrollMessageOverflowToTop={autoscrollMessageOverflowToTop}>
+        <ScrollHost />
+        {children}
+      </GroupChannelProvider>
+    );
+    return strict ? <React.StrictMode>{tree}</React.StrictMode> : tree;
+  };
+  const view = renderHook(() => useGroupChannel(), { wrapper });
+  await waitFor(() => expect(view.result.current.state.currentChannel).toBe(mockChannel));
+  initializedValue = true;
+  view.rerender();
+  await waitFor(() => {
+    expect(view.result.current.state.initialized).toBe(true);
+    expect(view.result.current.state.currentChannel).toBe(mockChannel);
+    expect(view.result.current.state.scrollRef.current).not.toBeNull();
+  });
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const publish = vi.spyOn(view.result.current.state.scrollPubSub, 'publish');
+  return { ...view, publish };
+};
+
+type View = Awaited<ReturnType<typeof renderProvider>>;
+
+const jumpTo = async (view: View, to = target) => {
+  await act(async () => {
+    await view.result.current.actions.scrollToMessage(to.createdAt, to.messageId);
+  });
+  view.rerender();
+};
+
+const receive = async (messages: unknown[]) => {
+  await act(async () => {
+    latestOptions().onMessagesReceived(messages as any);
+  });
+};
+
+const advance = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+};
+
+const load = (view: View, messages: unknown[]) => {
+  loadedMessages = messages;
+  view.rerender();
+};
+
+const resolveFromNewerCache = () => {
+  resetWithStartingPoint.mockImplementationOnce(async () => {
+    loadedMessages = newestPage;
+    hasNextValue = true;
+  });
+};
+
+describe('GroupChannelProvider jump to a message that is not loaded (CLNP-8985)', () => {
+  beforeEach(() => {
+    PORTAL_IDS.forEach((id) => {
+      const portal = document.createElement('div');
+      portal.id = id;
+      document.body.appendChild(portal);
+    });
+    initializedValue = false;
+    loadedMessages = newestPage;
+    hasNextValue = false;
+    resetWithStartingPoint.mockReset();
+    resetWithStartingPoint.mockImplementation(async (startingPoint: number) => {
+      const toNewest = startingPoint === Number.MAX_SAFE_INTEGER;
+      loadedMessages = toNewest ? newestPage : cachedPage;
+      hasNextValue = !toNewest;
+    });
+    vi.mocked(useGroupChannelMessages).mockImplementation(dataSource as any);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    PORTAL_IDS.forEach((id) => document.getElementById(id)?.remove());
+  });
+
+  it.each([
+    ['plain', false],
+    ['StrictMode', true],
+  ])('stays on the jumped-to messages when the reload result arrives during the jump (%s)', async (_, strict) => {
+    const view = await renderProvider({ strict });
+
+    await jumpTo(view);
+    await receive(apiPage);
+    await advance(500);
+
+    expect(resetWithStartingPoint.mock.calls).toEqual([[target.createdAt]]);
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+    expect(view.result.current.state.messages).toBe(cachedPage);
+    expect(view.result.current.state.animatedMessageId).toBe(target.messageId);
+  });
+
+  it.each([
+    ['plain', false],
+    ['StrictMode', true],
+  ])('scrolls to the newest messages when messages arrive outside a jump (%s)', async (_, strict) => {
+    const view = await renderProvider({ strict });
+
+    await receive([...newestPage, message(53)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('scrolls to the newest messages again once the jump has finished', async () => {
+    const view = await renderProvider();
+    await jumpTo(view);
+    await advance(500);
+    expect(view.result.current.state.animatedMessageId).toBe(target.messageId);
+
+    hasNextValue = false;
+    await receive(apiPage);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('scrolls to the newest messages again after the jump fails to load', async () => {
+    const view = await renderProvider();
+    resetWithStartingPoint.mockRejectedValueOnce(new Error('reset failed'));
+
+    let failure: unknown;
+    await act(async () => {
+      await view.result.current.actions.scrollToMessage(target.createdAt, target.messageId).catch((error) => {
+        failure = error;
+      });
+    });
+    expect(failure).toEqual(new Error('reset failed'));
+    await receive([...newestPage, message(53)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('keeps a later jump protected when an earlier jump finishes first', async () => {
+    const view = await renderProvider();
+    await jumpTo(view);
+    await advance(300);
+    await jumpTo(view, laterTarget);
+    await advance(200);
+
+    await receive(apiPage);
+    await advance(FRAME);
+
+    expect(resetWithStartingPoint.mock.calls).toEqual([[target.createdAt], [laterTarget.createdAt]]);
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+
+    await advance(300);
+    hasNextValue = false;
+    await receive([...apiPage, message(13)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it.each([
+    ['plain', false],
+    ['StrictMode', true],
+  ])('scrolls to the jumped-to message when the reload result arrives after the scroll delay (%s)', async (_, strict) => {
+    const view = await renderProvider({ strict });
+    resolveFromNewerCache();
+
+    await jumpTo(view);
+    await advance(500);
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+
+    await advance(1000);
+    await receive(apiPage);
+    load(view, cachedPage);
+    await advance(FRAME);
+
+    expect(resetWithStartingPoint.mock.calls).toEqual([[target.createdAt]]);
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+    expect(view.publish).toHaveBeenCalledWith('scroll', expect.objectContaining({ top: 0, lazy: false }));
+    expect(view.result.current.state.animatedMessageId).toBe(target.messageId);
+
+    hasNextValue = false;
+    await receive([...cachedPage, message(12)]);
+    await advance(FRAME);
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('scrolls to the newest messages again when the jumped-to message never arrives', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+
+    await jumpTo(view);
+    await advance(500);
+    await advance(10000);
+    await receive([...newestPage, message(53)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('scrolls to the newest messages again when the jump is still loading at the wait limit', async () => {
+    const view = await renderProvider();
+    resetWithStartingPoint.mockImplementationOnce(() => new Promise(() => {}));
+
+    await act(async () => {
+      view.result.current.actions.scrollToMessage(target.createdAt, target.messageId);
+    });
+    await advance(10000);
+    await receive([...newestPage, message(53)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('does not scroll to the jumped-to message when it arrives after the wait limit', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+
+    await jumpTo(view);
+    await advance(10000);
+    load(view, cachedPage);
+    await advance(FRAME);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('does not scroll to the jumped-to message when the reload finishes after the wait limit', async () => {
+    const view = await renderProvider();
+    let finishLoading = () => {};
+    resetWithStartingPoint.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finishLoading = () => {
+        loadedMessages = cachedPage;
+        hasNextValue = true;
+        resolve();
+      };
+    }));
+
+    await act(async () => {
+      view.result.current.actions.scrollToMessage(target.createdAt, target.messageId);
+    });
+    await advance(10000);
+    await act(async () => {
+      finishLoading();
+    });
+    view.rerender();
+    await advance(500);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it('scrolls to the jumped-to message when it arrives within a frame of the wait limit', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+    const nextFrame = vi.spyOn(globalThis, 'requestAnimationFrame')
+      .mockImplementation((callback) => setTimeout(() => callback(0), FRAME) as unknown as number);
+    onTestFinished(() => nextFrame.mockRestore());
+
+    await jumpTo(view);
+    await advance(9995);
+    load(view, cachedPage);
+    await advance(5);
+    await receive([...cachedPage, message(12)]);
+    await advance(FRAME);
+
+    expect(view.publish).toHaveBeenCalledWith('scroll', expect.objectContaining({ top: 0, lazy: false }));
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBe(target.messageId);
+  });
+
+  it('stops waiting for the jumped-to message once the list is scrolled to the newest messages', async () => {
+    const view = await renderProvider();
+    resolveFromNewerCache();
+
+    await jumpTo(view);
+    await advance(500);
+    await act(async () => {
+      await view.result.current.actions.scrollToBottom();
+    });
+    load(view, cachedPage);
+    await advance(FRAME);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBeNull();
+  });
+
+  it.each([
+    ['plain', false],
+    ['StrictMode', true],
+  ])('does not scroll to or highlight the earlier jumped-to message after a later jump to a loaded message (%s)', async (_, strict) => {
+    const view = await renderProvider({ strict });
+    resolveFromNewerCache();
+    const loadedTarget = newestPage[1];
+
+    await jumpTo(view);
+    await advance(500);
+    await jumpTo(view, loadedTarget);
+    view.publish.mockClear();
+    await receive(apiPage);
+    load(view, cachedPage);
+    await advance(FRAME);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.publish).not.toHaveBeenCalledWith('scrollToBottom', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBe(loadedTarget.messageId);
+
+    hasNextValue = false;
+    await receive([...cachedPage, message(12)]);
+    await advance(FRAME);
+    expect(view.publish).toHaveBeenCalledWith('scrollToBottom', { animated: true });
+  });
+
+  it('does not scroll to an earlier jumped-to message after a later jump within the scroll delay', async () => {
+    const view = await renderProvider();
+    const loadedTarget = cachedPage[2];
+
+    await jumpTo(view);
+    await advance(300);
+    await jumpTo(view, loadedTarget);
+    view.publish.mockClear();
+    await advance(200);
+
+    expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    expect(view.result.current.state.animatedMessageId).toBe(loadedTarget.messageId);
+  });
+
+  it('does not mark the jumped-to messages as new with autoscrollMessageOverflowToTop', async () => {
+    const view = await renderProvider({ autoscrollMessageOverflowToTop: true });
+
+    await jumpTo(view);
+    await receive(apiPage);
+    expect(view.result.current.state.newMessageIds).toBeUndefined();
+
+    await advance(500);
+    await receive([...apiPage, message(13)]);
+    expect(view.result.current.state.newMessageIds).toEqual([...apiPage, message(13)].map((it) => it.messageId));
+  });
+});

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { openFirstGroupChannel, openThread } from '../utils/actions';
+import { messageByText, openFirstGroupChannel, openThread } from '../utils/actions';
 import { SERVER_RESPONSE_TIMEOUT } from '../utils/constants';
 import * as platform from '../utils/platform';
 
@@ -32,5 +32,24 @@ test.describe('group channel — jump to a message off screen', () => {
 
     await page.locator('.sendbird-thread-ui .sendbird-ui-header__middle__subtitle__container').click();
     await expect(messageById(page, parentId)).toBeInViewport({ timeout: SERVER_RESPONSE_TIMEOUT });
+  });
+
+  test('jumps to a quoted message this browser has never loaded (CLNP-8985)', async ({ page, workerUser, createChannel }) => {
+    const channel = await createChannel({ seedMessage: null });
+    const parent = `[sp-quote-api] parent ${Date.now()}`;
+    const parentId = await platform.sendMessage(channel.url, workerUser.userId, parent);
+    await platform.seedMessages(channel.url, workerUser.userId, 40, '[sp-quote-api] gap');
+    const reply = `[sp-quote-api] reply ${Date.now()}`;
+    await platform.replyToMessage(channel.url, parentId, workerUser.userId, reply, true);
+
+    await openFirstGroupChannel(page, { userId: workerUser.userId, groupChannel_replyType: 'QUOTE_REPLY', localCacheEnabled: 'false' });
+    const replyMessage = messageByText(page, reply);
+    await expect(replyMessage).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    await expect(messageById(page, parentId)).toHaveCount(0);
+
+    await replyMessage.locator('.sendbird-quote-message').click();
+    const target = messageById(page, parentId);
+    await expect(target).toHaveClass(/sendbird-msg-hoc__animated/, { timeout: SERVER_RESPONSE_TIMEOUT });
+    await expect(target).toBeInViewport();
   });
 });
