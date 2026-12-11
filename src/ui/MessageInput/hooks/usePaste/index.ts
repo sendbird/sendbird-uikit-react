@@ -2,14 +2,61 @@ import React, { useCallback } from 'react';
 import DOMPurify from 'dompurify';
 
 import { insertTemplateToDOM } from './insertTemplate';
-import { sanitizeString } from '../../utils';
+import { NodeNames, NodeTypes } from '../../const';
 import { DynamicProps } from './types';
 import { domToMessageTemplate, getLeafNodes, getUsersFromWords, hasMention } from './utils';
+
+function isLastNonEmptyNode(node: ChildNode): boolean {
+  let nextNode = node.nextSibling;
+  while (nextNode?.nodeType === NodeTypes.TextNode && nextNode.textContent === '') {
+    nextNode = nextNode.nextSibling;
+  }
+  return !nextNode;
+}
+
+function isTrailingLineBreak(node: ChildNode | null): node is ChildNode {
+  if (!node || !isLastNonEmptyNode(node)) return false;
+  return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && node.textContent === '\n');
+}
+
+function nodeAfterCaret(range: Range): ChildNode | null {
+  const { endContainer, endOffset } = range;
+  if (endContainer.nodeType === NodeTypes.TextNode) {
+    return endOffset === (endContainer as CharacterData).length ? endContainer.nextSibling : null;
+  }
+  return endContainer.childNodes[endOffset] ?? null;
+}
+
+function endsWithLineBreak(node: ChildNode): boolean {
+  return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && (node.textContent ?? '').endsWith('\n'));
+}
+
+function isCaretAtLineStart(): boolean {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return false;
+  const range = selection.getRangeAt(selection.rangeCount - 1);
+  if (!range.collapsed) return false;
+  const { startContainer, startOffset } = range;
+  if (startContainer.nodeType === NodeTypes.TextNode) {
+    if (startOffset > 0) return startContainer.textContent?.[startOffset - 1] === '\n';
+    return !startContainer.previousSibling || endsWithLineBreak(startContainer.previousSibling);
+  }
+  const previousNode = startOffset > 0 ? startContainer.childNodes[startOffset - 1] : null;
+  return !previousNode || endsWithLineBreak(previousNode);
+}
+
+function removeTrailingLineBreakAfterCaret() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+  const nextNode = nodeAfterCaret(selection.getRangeAt(selection.rangeCount - 1));
+  if (isTrailingLineBreak(nextNode)) nextNode.remove();
+}
 
 function pasteContentAtCaret(content: string) {
   const selection = window.getSelection(); // Get the current selection
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(selection.rangeCount - 1); // Get the last range
+    const isAtLineStart = isCaretAtLineStart();
 
     range.deleteContents(); // Clear any existing content
 
@@ -24,6 +71,8 @@ function pasteContentAtCaret(content: string) {
     // Reset the selection with the updated range
     selection.removeAllRanges();
     selection.addRange(range); // Apply the updated selection
+
+    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
   }
 }
 
@@ -59,7 +108,7 @@ export function usePaste({
 
     // 1. Simple text paste: no HTML present
     if (!html) {
-      pasteContentAtCaret(sanitizeString(text));
+      pasteContentAtCaret(text);
       setIsInput(true);
       return;
     }
@@ -71,7 +120,7 @@ export function usePaste({
 
     if (!hasMention(pasteNode)) {
       // No mention, paste as plain text
-      pasteContentAtCaret(sanitizeString(text));
+      pasteContentAtCaret(text);
       pasteNode.remove();
       setIsInput(true);
       return;
@@ -83,7 +132,9 @@ export function usePaste({
     const mentionedUsers = channel.isGroupChannel() ? getUsersFromWords(words, channel) : [];
 
     setMentionedUsers(mentionedUsers); // Update mentioned users state
+    const isAtLineStart = isCaretAtLineStart();
     insertTemplateToDOM(words); // Insert mentions and content into the DOM
+    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
     pasteNode.remove();
 
     setIsInput(true);

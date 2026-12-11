@@ -638,3 +638,226 @@ describe('MessageInput editMessage sanitization (CLNP-6501)', () => {
   });
 });
 
+
+describe('MessageInput paste (CLNP-8983)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useSendbird.mockReturnValue({
+      state: {
+        config: {
+          groupChannel: {
+            enableDocument: true,
+          },
+        },
+      },
+    });
+    useLocalization.mockReturnValue({ stringSet: {} });
+  });
+
+  const placeCaret = (node, offset) => {
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  };
+
+  const pasteText = (input, text, html = '') => {
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: (type) => {
+          if (type === 'text/html') return html;
+          if (type === 'text' || type === 'text/plain') return text;
+          return '';
+        },
+      },
+    });
+  };
+
+  const sendPasted = ({ innerHTML = '', caret, text, html, channel }) => {
+    const onSendMessage = vi.fn();
+    render(<MessageInput onSendMessage={onSendMessage} channel={channel} />);
+    const input = screen.getByRole('textbox');
+    input.innerHTML = innerHTML;
+    const [node, offset] = caret ? caret(input) : [input, input.childNodes.length];
+    placeCaret(node, offset);
+    pasteText(input, text, html);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+    return { input, params: onSendMessage.mock.calls[0][0] };
+  };
+
+  it('sends pasted angle brackets as they were copied', () => {
+    const text = 'if (a < b && c > d) -> <3';
+    const { params } = sendPasted({ text });
+    expect(params.message).toBe(text);
+  });
+
+  it('keeps pasted markup as text instead of parsing it into elements', () => {
+    const text = '<img src=x onerror=alert(1)>';
+    const { input, params } = sendPasted({ text });
+    expect(input.querySelector('img')).toBeNull();
+    expect(params.message).toBe(text);
+  });
+
+  it('sends angle brackets from a paste that also carries HTML as they were copied', () => {
+    const text = '<div class="x"> a > b';
+    const html = '<meta charset="utf-8"><code>&lt;div class="x"&gt; a &gt; b</code>';
+    const { params } = sendPasted({ text, html });
+    expect(params.message).toBe(text);
+  });
+
+  it('saves angle brackets pasted into the edit input raw and keeps the mention template escaped', () => {
+    const onUpdateMessage = vi.fn();
+    render(<MessageInput isEdit message={{ messageId: 1 }} onUpdateMessage={onUpdateMessage} />);
+    const input = screen.getByRole('textbox');
+    input.textContent = 'edited';
+    placeCaret(input.firstChild, input.firstChild.length);
+    pasteText(input, ' <b>');
+
+    fireEvent.click(document.getElementsByClassName('sendbird-message-input--edit-action__save')[0]);
+
+    expect(onUpdateMessage).toHaveBeenCalledTimes(1);
+    const params = onUpdateMessage.mock.calls[0][0];
+    expect(params.message).toBe('edited <b>');
+    expect(params.mentionTemplate).toBe('edited &#60;b&#62;');
+  });
+
+  it('drops the placeholder <br> of an emptied input when pasting before it', () => {
+    const { input, params } = sendPasted({ innerHTML: '<br>', caret: (el) => [el, 0], text: 'pasted' });
+    expect(params.message).toBe('pasted');
+    expect(input.querySelector('br')).toBeNull();
+  });
+
+  it('drops the trailing newline left by Shift+Enter when pasting on the new line', () => {
+    const { params } = sendPasted({ innerHTML: 'first\n\n', caret: (el) => [el.firstChild, 6], text: 'second' });
+    expect(params.message).toBe('first\nsecond');
+  });
+
+  it('drops a trailing placeholder <br> after a <br> line break when pasting between them', () => {
+    const { params } = sendPasted({ innerHTML: 'first<br><br>', caret: (el) => [el, 2], text: 'second' });
+    expect(params.message).toBe('first\nsecond');
+  });
+
+  it('keeps a newline that has text after it', () => {
+    const { params } = sendPasted({ innerHTML: 'first\nthird', caret: (el) => [el.firstChild, 5], text: ' pasted' });
+    expect(params.message).toBe('first pasted\nthird');
+  });
+
+  it('keeps a <br> that has text after it', () => {
+    const { params } = sendPasted({ innerHTML: 'first<br>third', caret: (el) => [el, 1], text: ' pasted' });
+    expect(params.message).toBe('first pasted\nthird');
+  });
+
+  it('keeps the <br> that ends an empty line with text after it', () => {
+    const { params } = sendPasted({ innerHTML: 'first<br><br>third', caret: (el) => [el, 2], text: 'second' });
+    expect(params.message).toBe('first\nsecond\nthird');
+  });
+
+  it('keeps a blank line that follows the caret', () => {
+    const { params } = sendPasted({ innerHTML: 'first\n\n\n', caret: (el) => [el.firstChild, 6], text: 'second' });
+    expect(params.message).toBe('first\nsecond\n\n');
+  });
+
+  it('drops the trailing newline when an empty text node left by an earlier paste follows it', () => {
+    const caret = (el) => {
+      el.append('firsta\u200B', '\n', '\n', '');
+      return [el.childNodes[2], 0];
+    };
+    const { params } = sendPasted({ caret, text: 'second' });
+    expect(params.message).toBe('firsta\nsecond');
+  });
+
+  describe('into the edit input', () => {
+    const savePastedEdit = ({ message, selection, text }) => {
+      const onUpdateMessage = vi.fn();
+      render(<MessageInput isEdit message={{ messageId: 1, message }} onUpdateMessage={onUpdateMessage} />);
+      const input = screen.getByRole('textbox');
+      const [start, end = start] = selection(input);
+      const range = document.createRange();
+      range.setStart(...start);
+      range.setEnd(...end);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      pasteText(input, text);
+      fireEvent.click(document.getElementsByClassName('sendbird-message-input--edit-action__save')[0]);
+      expect(onUpdateMessage).toHaveBeenCalledTimes(1);
+      return onUpdateMessage.mock.calls[0][0];
+    };
+
+    it('keeps the trailing newline of the message when pasting at the end of its text', () => {
+      const params = savePastedEdit({ message: 'first\n', selection: (el) => [[el.firstChild, 5]], text: 'second' });
+      expect(params.message).toBe('firstsecond\n');
+    });
+
+    it('keeps the trailing newline of the message when pasting over a selection', () => {
+      const params = savePastedEdit({ message: 'first\n', selection: (el) => [[el.firstChild, 0], [el.firstChild, 5]], text: 'Z' });
+      expect(params.message).toBe('Z\n');
+    });
+
+    it('drops the placeholder when pasting on the empty last line of the message', () => {
+      const params = savePastedEdit({ message: 'first\n\n', selection: (el) => [[el.firstChild, 6]], text: 'second' });
+      expect(params.message).toBe('first\nsecond');
+    });
+  });
+
+  describe('with a mention, inserted by a browser that keeps the placeholder <br>', () => {
+    const originalExecCommand = document.execCommand;
+    let innerTextDescriptor;
+
+    const channel = { isGroupChannel: () => true, members: [{ userId: 'u1', nickname: 'u1' }] };
+    const text = 'hi @u1';
+    const html = '<span class="sendbird-word">hi</span>'
+      + '<span class="sendbird-word"><span class="sendbird-word__mention" data-userid="u1">@u1</span></span>';
+
+    beforeEach(() => {
+      innerTextDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText');
+      Object.defineProperty(HTMLElement.prototype, 'innerText', {
+        configurable: true,
+        get() {
+          return this.textContent;
+        },
+      });
+      document.execCommand = vi.fn((command, showUI, value) => {
+        const range = window.getSelection().getRangeAt(0);
+        const fragment = range.createContextualFragment(value);
+        const last = fragment.lastChild;
+        range.insertNode(fragment);
+        range.setStart(last, last.length);
+        range.collapse(true);
+        return true;
+      });
+    });
+
+    afterEach(() => {
+      document.execCommand = originalExecCommand;
+      if (innerTextDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'innerText', innerTextDescriptor);
+      } else {
+        delete HTMLElement.prototype.innerText;
+      }
+    });
+
+    it('drops the placeholder <br> of an emptied input', () => {
+      const { input, params } = sendPasted({ innerHTML: '<br>', caret: (el) => [el, 0], text, html, channel });
+      expect(document.execCommand).toHaveBeenCalledWith('insertHTML', false, expect.any(String));
+      expect(input.querySelector('br')).toBeNull();
+      expect(params.message).toBe('hi @u1 ');
+      expect(params.mentionTemplate).toBe('hi @{u1} ');
+    });
+
+    it('keeps a <br> that has text after it', () => {
+      const { params } = sendPasted({ innerHTML: 'first<br>third', caret: (el) => [el, 1], text, html, channel });
+      expect(params.message).toBe('firsthi @u1 \nthird');
+    });
+
+    it('keeps a trailing newline when pasting at the end of a line', () => {
+      const { params } = sendPasted({ innerHTML: 'first\n', caret: (el) => [el.firstChild, 5], text, html, channel });
+      expect(params.message).toBe('firsthi @u1 \n');
+    });
+  });
+});
