@@ -38,6 +38,22 @@ export interface ThreadUIProps {
   renderThreadListPlaceHolder?: (type: ThreadListStateTypes) => React.ReactElement;
 }
 
+interface FetchStatus {
+  messageId?: number;
+  prevInFlight: boolean;
+  nextInFlight: boolean;
+  emptyAt: string | null;
+  autoFill: { key: string; clientHeight: number } | null;
+}
+
+const createFetchStatus = (messageId?: number): FetchStatus => ({
+  messageId,
+  prevInFlight: false,
+  nextInFlight: false,
+  emptyAt: null,
+  autoFill: null,
+});
+
 const ThreadUI: React.FC<ThreadUIProps> = ({
   renderHeader,
   renderParentMessageInfo = () => <ParentMessageInfo className="sendbird-thread-ui__parent-message-info" />,
@@ -101,18 +117,19 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
   }
   const scrollRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef<number | null>(null);
-  const fetchStatus = useRef<{
-    prevInFlight: boolean;
-    nextInFlight: boolean;
-    emptyAt: string | null;
-    autoFill: { key: string; messageId?: number; clientHeight: number } | null;
-  }>({ prevInFlight: false, nextInFlight: false, emptyAt: null, autoFill: null });
+  const fetchStatus = useRef(createFetchStatus(message?.messageId));
+  const getFetchStatus = () => {
+    if (fetchStatus.current.messageId !== message?.messageId) {
+      fetchStatus.current = createFetchStatus(message?.messageId);
+    }
+    return fetchStatus.current;
+  };
   const [fetchSettledCount, setFetchSettledCount] = useState(0);
   const earliestKey = `${parentMessage?.messageId}:${allThreadMessages[0]?.messageId}`;
   const latestKey = `${parentMessage?.messageId}:${allThreadMessages[allThreadMessages.length - 1]?.messageId}`;
 
   const loadPrevThreads = (keepFirstReplyInPlace: boolean) => {
-    const status = fetchStatus.current;
+    const status = getFetchStatus();
     if (status.prevInFlight || status.emptyAt === earliestKey) return;
     status.prevInFlight = true;
     const requestedAt = earliestKey;
@@ -139,7 +156,7 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
   };
 
   const loadNextThreadsToFill = () => {
-    const status = fetchStatus.current;
+    const status = getFetchStatus();
     status.nextInFlight = true;
     fetchNextThreads()
       .catch(() => {
@@ -153,8 +170,7 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
 
   useEffect(() => {
     const element = scrollRef.current;
-    const status = fetchStatus.current;
-    if (status.autoFill?.messageId !== message?.messageId) status.autoFill = null;
+    const status = getFetchStatus();
     const isOpenedFromReply = Boolean(message && parentMessage && message.messageId !== parentMessage.messageId);
     if (
       !element
@@ -169,7 +185,7 @@ const ThreadUI: React.FC<ThreadUIProps> = ({
     if (clientHeight === 0 || scrollHeight > clientHeight || status.autoFill?.key === key) return;
     const lastAutoFill = status.autoFill;
     if (lastAutoFill && clientHeight > lastAutoFill.clientHeight) return;
-    status.autoFill = { key, messageId: message?.messageId, clientHeight };
+    status.autoFill = { key, clientHeight };
     if (isOpenedFromReply) {
       loadNextThreadsToFill();
     } else {

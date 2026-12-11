@@ -514,8 +514,10 @@ describe('ThreadUI loading more replies of a thread (CLNP-8988)', () => {
     let hasMorePrev = false;
     let hasMoreNext = false;
     let view: RenderResult | undefined;
+    let visit = 0;
     const held: Array<() => void> = [];
     const seed = (count: number, at?: number) => {
+      visit += 1;
       all = Array.from({ length: count }, (_, i) => makeReply(i + 1));
       if (at) {
         const index = at - 1;
@@ -545,11 +547,14 @@ describe('ThreadUI loading more replies of a thread (CLNP-8988)', () => {
       </LocalizationContext.Provider>
     );
     const fetchPrevThreads = vi.fn(async (callback?: (messages: unknown[]) => void) => {
+      const requested = { visit, all, loaded };
       await waitForFetch();
       if (failFetches) return;
-      const firstIndex = all.indexOf(loaded[0]);
-      const page = all.slice(Math.max(0, firstIndex - PAGE_SIZE), Math.max(0, firstIndex));
-      if (page.length > 0) {
+      const isSameVisit = requested.visit === visit;
+      const thread = isSameVisit ? { all, loaded } : requested;
+      const firstIndex = thread.all.indexOf(thread.loaded[0]);
+      const page = thread.all.slice(Math.max(0, firstIndex - PAGE_SIZE), Math.max(0, firstIndex));
+      if (page.length > 0 && isSameVisit) {
         hasMorePrev = page.length >= PAGE_SIZE;
         loaded = [...page, ...loaded];
         view?.rerender(ui());
@@ -557,13 +562,18 @@ describe('ThreadUI loading more replies of a thread (CLNP-8988)', () => {
       callback?.(page);
     });
     const fetchNextThreads = vi.fn(async (callback?: (messages: unknown[]) => void) => {
+      const requested = { visit, all, loaded };
       await waitForFetch();
       if (failFetches) return;
-      const lastIndex = all.indexOf(loaded[loaded.length - 1]);
-      const page = all.slice(lastIndex + 1, lastIndex + 1 + PAGE_SIZE);
-      hasMoreNext = page.length >= PAGE_SIZE;
-      loaded = [...loaded, ...page];
-      view?.rerender(ui());
+      const isSameVisit = requested.visit === visit;
+      const thread = isSameVisit ? { all, loaded } : requested;
+      const lastIndex = thread.all.indexOf(thread.loaded[thread.loaded.length - 1]);
+      const page = thread.all.slice(lastIndex + 1, lastIndex + 1 + PAGE_SIZE);
+      if (isSameVisit) {
+        hasMoreNext = page.length >= PAGE_SIZE;
+        loaded = [...loaded, ...page];
+        view?.rerender(ui());
+      }
       callback?.(page);
     });
     mockUseThread.mockImplementation(() => ({
@@ -585,6 +595,7 @@ describe('ThreadUI loading more replies of a thread (CLNP-8988)', () => {
       fetchPrevThreads,
       fetchNextThreads,
       releaseFetches: () => held.splice(0).forEach((resolve) => resolve()),
+      releaseFirstFetch: () => held.shift()?.(),
       switchThread: (messageId: number, count: number, at?: number) => {
         parentMessage = makeParent(messageId);
         seed(count, at);
@@ -877,6 +888,52 @@ describe('ThreadUI loading more replies of a thread (CLNP-8988)', () => {
     await waitFor(() => expect(screen.getByText('reply 51')).toBeInTheDocument());
     await flush();
     expect(fetchPrevThreads).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads earlier replies of a newly opened thread while a load of the previous thread is in flight', async () => {
+    panel.height = 500;
+    const { view, fetchPrevThreads, switchThread, releaseFetches } = renderThread({ total: 100, holdFetches: true });
+    const scroller = threadScroll(view);
+    fireEvent.scroll(scroller);
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(1);
+
+    switchThread(2, 100);
+    fireEvent.scroll(scroller);
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(2);
+
+    releaseFetches();
+    await waitFor(() => expect(screen.getByText('reply 51')).toBeInTheDocument());
+  });
+
+  it('auto-loads a newly opened thread while a load of the previous thread is in flight', async () => {
+    panel.height = 500;
+    const { view, fetchPrevThreads, switchThread, releaseFetches } = renderThread({ total: 100, holdFetches: true });
+    fireEvent.scroll(threadScroll(view));
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(1);
+
+    panel.height = 2500;
+    switchThread(2, 100);
+    await flush();
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(2);
+
+    releaseFetches();
+    await waitFor(() => expect(screen.getByText('reply 51')).toBeInTheDocument());
+  });
+
+  it('still asks once in a newly opened thread after the load of the previous thread settles', async () => {
+    panel.height = 500;
+    const { view, fetchPrevThreads, switchThread, releaseFirstFetch } = renderThread({ total: 100, holdFetches: true });
+    const scroller = threadScroll(view);
+    fireEvent.scroll(scroller);
+    switchThread(2, 100);
+    fireEvent.scroll(scroller);
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(2);
+
+    releaseFirstFetch();
+    await flush();
+    fireEvent.scroll(scroller);
+    fireEvent.wheel(scroller, { deltaY: -100 });
+    expect(fetchPrevThreads).toHaveBeenCalledTimes(2);
   });
 
   it('auto-loads a newly opened thread even when the panel grew since the previous thread', async () => {
