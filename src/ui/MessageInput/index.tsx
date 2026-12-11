@@ -12,6 +12,8 @@ import Label, { LabelColors, LabelTypography } from '../Label';
 import { useLocalization } from '../../lib/LocalizationContext';
 
 import {
+  decodeSanitizedString,
+  escapeHtml,
   extractTextAndMentions,
   isChannelTypeSupportsMultipleFilesMessage,
   nodeListToArray,
@@ -260,7 +262,7 @@ const MessageInput = React.forwardRef<HTMLInputElement, MessageInputProps>((prop
         /* mention enabled */
         const { mentionedUsers = [] } = message;
         const tokens = tokenizeMessage({
-          messageText: message?.mentionedMessageTemplate,
+          messageText: decodeSanitizedString(message?.mentionedMessageTemplate),
           mentionedUsers,
           includeMarkdown: channel.isGroupChannel() && config.groupChannel.enableMarkdownForUserMessage,
         });
@@ -275,7 +277,7 @@ const MessageInput = React.forwardRef<HTMLInputElement, MessageInputProps>((prop
                   nickname,
                 });
               }
-              return sanitizeString(token.value);
+              return escapeHtml(token.value);
             })
             .join('');
         }
@@ -283,7 +285,7 @@ const MessageInput = React.forwardRef<HTMLInputElement, MessageInputProps>((prop
         /* mention disabled */
         try {
           if (textField) {
-            textField.innerHTML = sanitizeString(message?.message) ?? '';
+            textField.innerHTML = escapeHtml(message?.message) ?? '';
           }
         } catch {
           //
