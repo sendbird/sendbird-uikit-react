@@ -221,7 +221,7 @@ const MessageView = (props: MessageViewProps) => {
     );
   }, [mentionedUserIds]);
 
-  const { startTyping, stopTyping } = useTypingLifecycle(channel, showEdit);
+  const { startTyping, stopTyping } = useTypingLifecycle(channel, showEdit, logger);
 
   // Side effect: scroll position update when showEdit is toggled or reactions updated
   useDidMountEffect(() => {
