@@ -40,34 +40,72 @@ function isHTMLElement(node: ChildNode): node is HTMLElement {
   return node.nodeType === NodeTypes.ElementNode;
 }
 
+function isMentionLabel(node: ChildNode): node is HTMLElement {
+  return isHTMLElement(node) && node.nodeName === NodeNames.Span && Boolean(node.dataset?.userid);
+}
+
+function isLastInLine(node: Node, line: Node): boolean {
+  for (let current: Node | null = node; current && current !== line; current = current.parentNode) {
+    let nextNode = current.nextSibling;
+    while (nextNode?.nodeType === NodeTypes.TextNode && nextNode.textContent === '') {
+      nextNode = nextNode.nextSibling;
+    }
+    if (nextNode) return false;
+  }
+  return true;
+}
+
 // eslint-disable-next-line no-undef
 export function extractTextAndMentions(childNodes: NodeListOf<ChildNode>) {
   let messageText = '';
   let mentionTemplate = '';
   let isMentionedMessage = false;
   const mentionedUserIds: string[] = [];
-  childNodes.forEach((node) => {
-    if (isHTMLElement(node) && node.nodeName === NodeNames.Span) {
-      const { innerText, dataset = {} } = node;
-      const { userid = '' } = dataset;
-      if (userid) {
-        isMentionedMessage = true;
-        mentionedUserIds.push(userid);
+
+  const appendText = (text: string) => {
+    const visibleText = stripZeroWidthSpace(text);
+    messageText += visibleText;
+    mentionTemplate += visibleText;
+  };
+  const appendMention = (node: HTMLElement) => {
+    const userid = node.dataset.userid ?? '';
+    isMentionedMessage = true;
+    mentionedUserIds.push(userid);
+    messageText += stripZeroWidthSpace(node.innerText);
+    mentionTemplate += `${USER_MENTION_TEMP_CHAR}{${userid}}`;
+  };
+  // eslint-disable-next-line no-undef
+  const appendInline = (nodes: NodeListOf<ChildNode>, lineBreakFor: (br: HTMLElement) => string) => {
+    nodes.forEach((node) => {
+      if (isMentionLabel(node)) {
+        appendMention(node);
+      } else if (isHTMLElement(node) && node.nodeName === NodeNames.Br) {
+        appendText(lineBreakFor(node));
+      } else if (isHTMLElement(node)) {
+        appendInline(node.childNodes, lineBreakFor);
+      } else {
+        appendText(node.textContent ?? '');
       }
-      messageText += stripZeroWidthSpace(innerText);
-      mentionTemplate += `${USER_MENTION_TEMP_CHAR}{${userid}}`;
+    });
+  };
+
+  let hasPreviousNode = false;
+  childNodes.forEach((node) => {
+    if (isMentionLabel(node)) {
+      appendMention(node);
     } else if (isHTMLElement(node) && node.nodeName === NodeNames.Br) {
-      messageText += '\n';
-      mentionTemplate += '\n';
+      appendText('\n');
     } else if (isHTMLElement(node) && node.nodeName === NodeNames.Div) {
-      const textContent = stripZeroWidthSpace(node.textContent ?? '');
-      messageText += `\n${textContent}`;
-      mentionTemplate += `\n${textContent}`;
+      if (hasPreviousNode) appendText('\n');
+      appendInline(node.childNodes, (br) => (isLastInLine(br, node) ? '' : '\n'));
+    } else if (isHTMLElement(node) && node.nodeName === NodeNames.Span) {
+      appendInline(node.childNodes, () => '\n');
+    } else if (isHTMLElement(node)) {
+      appendInline(node.childNodes, () => '');
     } else {
-      const textContent = stripZeroWidthSpace(node.textContent ?? '');
-      messageText += textContent;
-      mentionTemplate += textContent;
+      appendText(node.textContent ?? '');
     }
+    if (node.nodeType !== NodeTypes.TextNode || node.textContent !== '') hasPreviousNode = true;
   });
   return { messageText, mentionTemplate, isMentionedMessage, mentionedUserIds };
 }

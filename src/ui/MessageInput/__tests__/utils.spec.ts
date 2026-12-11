@@ -184,3 +184,106 @@ describe('Utils/extractTextAndMentions', () => {
     expect(result.mentionedUserIds).toEqual([]);
   });
 });
+
+describe('Utils/extractTextAndMentions with nodes below the input (CLNP-9133)', () => {
+  const extract = (html: string) => {
+    const dom = new jsdom.JSDOM(`<div id="root">${html}</div>`);
+    const root = dom.window.document.getElementById('root');
+    if (!root) throw new Error('root element not found');
+    return extractTextAndMentions(root.childNodes);
+  };
+  const mention = (userId: string, nickname: string) => `<span data-userid="${userId}" class="sendbird-mention-user-label">@${nickname}</span>`;
+
+  it('keeps the text of a merged line wrapped in a styled span in the mention template', () => {
+    const result = extract(`hello ${mention('user-1', 'Alice')}\u00A0world<span style="font-family: inherit;">next</span>`);
+
+    expect(result.mentionTemplate).toBe('hello @{user-1}\u00A0worldnext');
+    expect(result.mentionTemplate).not.toContain('@{}');
+    expect(result.isMentionedMessage).toBe(true);
+    expect(result.mentionedUserIds).toEqual(['user-1']);
+  });
+
+  it('keeps a mention that sits inside a line', () => {
+    const result = extract(`hello\u00A0<div><br>${mention('user-1', 'Alice')}\u00A0x</div>`);
+
+    expect(result.mentionTemplate).toBe('hello\u00A0\n\n@{user-1}\u00A0x');
+    expect(result.isMentionedMessage).toBe(true);
+    expect(result.mentionedUserIds).toEqual(['user-1']);
+  });
+
+  it('keeps a mention that sits inside a styled span', () => {
+    const result = extract(`a<span style="font-family: inherit;">${mention('user-1', 'Alice')} b</span>`);
+
+    expect(result.mentionTemplate).toBe('a@{user-1} b');
+    expect(result.mentionedUserIds).toEqual(['user-1']);
+  });
+
+  it('collects mentions from the top level and from lines in order', () => {
+    const result = extract(`${mention('user-1', 'Alice')} hi<div>and ${mention('user-2', 'Bob')}</div>`);
+
+    expect(result.mentionTemplate).toBe('@{user-1} hi\nand @{user-2}');
+    expect(result.mentionedUserIds).toEqual(['user-1', 'user-2']);
+  });
+
+  it('treats a styled span as text when there is no mention', () => {
+    const result = extract('hello<span style="font-family: inherit;"> world</span>');
+
+    expect(result).toEqual({
+      messageText: 'hello world',
+      mentionTemplate: 'hello world',
+      isMentionedMessage: false,
+      mentionedUserIds: [],
+    });
+  });
+
+  it('treats a span with an empty data-userid as text', () => {
+    const result = extract('a<span data-userid="">b</span>');
+
+    expect(result.mentionTemplate).toBe('ab');
+    expect(result.isMentionedMessage).toBe(false);
+    expect(result.mentionedUserIds).toEqual([]);
+  });
+
+  it('still starts each line with one line break and keeps an empty line as one', () => {
+    expect(extract('first<div>second</div><div><br></div><div>fourth\u200B</div>').messageText).toBe('first\nsecond\n\nfourth');
+    expect(extract('first<br>second').messageText).toBe('first\nsecond');
+  });
+
+  it('reads a line break inside a line as a new line when something follows it', () => {
+    expect(extract('first<div><br><div>second</div></div>').messageText).toBe('first\n\nsecond');
+    expect(extract('a<div>b<br>c</div>').messageText).toBe('a\nb\nc');
+    expect(extract('a<div><span>b<br></span>c</div>').messageText).toBe('a\nb\nc');
+  });
+
+  it('drops the line break that only ends a line', () => {
+    expect(extract('a<div>b<br></div>').messageText).toBe('a\nb');
+    expect(extract('a<div><b>b<br></b></div><div>c</div>').messageText).toBe('a\nb\nc');
+
+    const dom = new jsdom.JSDOM('<div id="root">a<div>b<br></div></div>');
+    const root = dom.window.document.getElementById('root');
+    if (!root?.lastChild) throw new Error('line element not found');
+    root.lastChild.appendChild(dom.window.document.createTextNode(''));
+
+    expect(extractTextAndMentions(root.childNodes).messageText).toBe('a\nb');
+  });
+
+  it('starts no line break before a line that begins the input', () => {
+    expect(extract('<div>X</div>').messageText).toBe('X');
+    expect(extract('<div>X</div><div>Y</div>').messageText).toBe('X\nY');
+    expect(extract(`<div>${mention('user-1', 'Alice')} x</div>`).mentionTemplate).toBe('@{user-1} x');
+  });
+
+  it('treats a line after an empty text node as the first line', () => {
+    const dom = new jsdom.JSDOM('<div id="root"><div>X</div></div>');
+    const root = dom.window.document.getElementById('root');
+    if (!root) throw new Error('root element not found');
+    root.prepend(dom.window.document.createTextNode(''));
+
+    expect(extractTextAndMentions(root.childNodes).messageText).toBe('X');
+  });
+
+  it('keeps empty lines at the start of the input', () => {
+    expect(extract('<div><br></div><div>X</div>').messageText).toBe('\nX');
+    expect(extract('<div><br></div><div><br></div><div>X</div>').messageText).toBe('\n\nX');
+  });
+});
