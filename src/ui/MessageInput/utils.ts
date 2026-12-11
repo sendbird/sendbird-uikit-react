@@ -12,6 +12,11 @@ export const sanitizeString = (str: string = ''): string => {
   return str.replace(/[<>]/g, (char) => (char === '<' ? '&#60;' : '&#62;'));
 };
 
+export const decodeSanitizedString = (str: string = ''): string => {
+  if (!str) return '';
+  return str.replace(/&#6[02];/g, (entity) => (entity === '&#60;' ? '<' : '>'));
+};
+
 export const stripZeroWidthSpace = (str: string = ''): string => {
   if (!str) return '';
   return str.replace(/\u200B/g, '');

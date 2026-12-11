@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from '../fixtures';
-import { attachFiles, openFirstGroupChannel, sendMentionFromComposer, sendText, messageByText } from '../utils/actions';
+import { attachFiles, openFirstGroupChannel, openThread, sendMentionFromComposer, sendText, messageByText } from '../utils/actions';
 import { appPath, runTag } from '../utils/env';
 import { SERVER_RESPONSE_TIMEOUT } from '../utils/constants';
 import * as platform from '../utils/platform';
@@ -192,5 +192,27 @@ test.describe('group channel — messages extended', () => {
     await sendText(page, text);
 
     await expect(messageByText(page, text).locator('[data-testid="sendbird-message-status-icon"]')).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+  });
+
+  test('shows < and > typed in a mention message as written, in the channel and the thread (CLNP-9135)', async ({
+    page, workerUser, secondUser, createChannel,
+  }) => {
+    await createChannel({ memberIds: [secondUser.userId] });
+    const params = { userId: workerUser.userId, groupChannel_enableMention: 'true', replyType: 'THREAD' };
+    await openFirstGroupChannel(page, params);
+    const tag = `[mention-lt-gt] ${runTag}`;
+    const text = `a < b > c ${tag}`;
+    await sendMentionFromComposer(page, secondUser.userId, text);
+    await expect(messageByText(page, tag)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+
+    await openFirstGroupChannel(page, params);
+    const body = messageByText(page, tag).locator('.sendbird-text-message-item-body');
+    await expect(body.locator('.sendbird-word__mention')).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    await expect(body).toContainText(text);
+
+    await openThread(page, tag);
+    const parent = page.locator('.sendbird-parent-message-info-item__text-message');
+    await expect(parent.locator('.sendbird-word__mention')).toBeVisible();
+    await expect(parent).toContainText(text);
   });
 });

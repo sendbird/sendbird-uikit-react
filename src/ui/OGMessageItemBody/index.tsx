@@ -9,6 +9,7 @@ import { getClassName, isEditedMessage } from '../../utils';
 import { LocalizationContext } from '../../lib/LocalizationContext';
 import TextFragment from '../../modules/Message/components/TextFragment';
 import { tokenizeMessage } from '../../modules/Message/utils/tokens/tokenize';
+import { decodeSanitizedString } from '../MessageInput/utils';
 import { OG_MESSAGE_BODY_CLASSNAME } from './consts';
 import { useMediaQueryContext } from '../../lib/MediaQueryContext';
 import { classnames, openURL } from '../../utils/utils';
@@ -43,7 +44,7 @@ export default function OGMessageItemBody({
     if (isMessageMentioned) {
       return tokenizeMessage({
         mentionedUsers: message?.mentionedUsers ?? undefined,
-        messageText: message?.mentionedMessageTemplate,
+        messageText: decodeSanitizedString(message?.mentionedMessageTemplate),
         includeMarkdown: isMarkdownEnabled,
       });
     }
