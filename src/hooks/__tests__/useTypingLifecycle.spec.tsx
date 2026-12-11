@@ -278,6 +278,31 @@ describe('useTypingLifecycle', () => {
       expect(channel.endTyping).toHaveBeenCalledTimes(1);
     });
 
+    it('logs a cleanup endTyping rejection with the logger from the latest render', async () => {
+      const channel = makeChannel();
+      const error = connectionRequired();
+      channel.endTyping.mockRejectedValue(error);
+      const previousLogger = makeLogger();
+      const latestLogger = makeLogger();
+      const { result, rerender, unmount } = renderHook(
+        ({ logger }) => useTypingLifecycle(channel, true, logger),
+        { initialProps: { logger: previousLogger } },
+      );
+
+      act(() => result.current.startTyping());
+      rerender({ logger: latestLogger });
+
+      expect(channel.endTyping).not.toHaveBeenCalled();
+
+      unmount();
+
+      await vi.waitFor(() => {
+        expect(latestLogger.warning).toHaveBeenCalledWith('useTypingLifecycle: endTyping failed', { error });
+      });
+      expect(previousLogger.warning).not.toHaveBeenCalled();
+      expect(channel.endTyping).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves no unhandled rejection from any call site when no logger is given', async () => {
       const calls = { startTyping: 0, endTyping: 0 };
       const channel = {

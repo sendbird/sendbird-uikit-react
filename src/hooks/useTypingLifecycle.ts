@@ -35,6 +35,8 @@ export function useTypingLifecycle(
   // on the same channel instance that received startTyping, even if the
   // channel object is re-instantiated under the same URL.
   const typingChannelRef = useRef<TypingChannel>(null);
+  const loggerRef = useRef(logger);
+  loggerRef.current = logger;
 
   const startTyping = useCallback(() => {
     handleTypingFailure(channel?.startTyping?.(), 'useTypingLifecycle: startTyping failed', logger);
@@ -52,7 +54,7 @@ export function useTypingLifecycle(
   useEffect(() => {
     return () => {
       if (typingChannelRef.current) {
-        handleTypingFailure(typingChannelRef.current.endTyping?.(), 'useTypingLifecycle: endTyping failed', logger);
+        handleTypingFailure(typingChannelRef.current.endTyping?.(), 'useTypingLifecycle: endTyping failed', loggerRef.current);
         typingChannelRef.current = null;
       }
     };
