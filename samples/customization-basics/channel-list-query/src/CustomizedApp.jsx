@@ -2,12 +2,10 @@ import { useState, useMemo } from 'react';
 import ChannelList from '@sendbird/uikit-react/GroupChannelList';
 import Channel from '@sendbird/uikit-react/GroupChannel';
 import ChannelSettings from '@sendbird/uikit-react/ChannelSettings';
-import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 
 export default function CustomizedApp({ isCustomQuery }) {
   const [currentChannelUrl, setCurrentChannelUrl] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
-  const { config } = useSendbirdStateContext();
 
   const queries = useMemo(
     () => ({
@@ -19,8 +17,6 @@ export default function CustomizedApp({ isCustomQuery }) {
     }),
     []
   );
-
-  console.log(queries);
 
   return (
     <div className="customized-app">

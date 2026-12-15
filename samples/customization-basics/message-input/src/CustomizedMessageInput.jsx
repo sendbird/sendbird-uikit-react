@@ -4,16 +4,9 @@ import {
   AttachFile as AttachFileIcon,
   Send as SendIcon,
 } from '@mui/icons-material';
-import { makeStyles } from 'tss-react/mui';
 import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/context';
 import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
-
-const useStyles = makeStyles()({
-  input: {
-    display: 'none',
-  },
-});
 
 function CustomizedMessageInput(props) {
   const store = useSendbirdStateContext();
@@ -27,12 +20,8 @@ function CustomizedMessageInput(props) {
     (channel.isFrozen && channel.myRole !== 'operator') ||
     channel.myMutedState === 'muted';
 
-  const classes = useStyles();
-
   const [inputText, setInputText] = useState('');
   const isInputEmpty = inputText.length < 1;
-
-  console.log(isInputEmpty);
 
   const handleChange = (event) => setInputText(event.target.value);
 
@@ -40,11 +29,9 @@ function CustomizedMessageInput(props) {
     sendUserMessage(channel, {
       // Parameters should be an instance of UserMessageCreateParams
       // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.UserMessageCreateParams.html
-      // https://github.com/sendbird/sendbird-chat-sdk-javascript/blob/main/lib/__definition.d.ts#L1612
       message: inputText,
     })
-      .onSucceeded((message) => {
-        console.log(message);
+      .onSucceeded(() => {
         setInputText('');
       })
       .onFailed((error) => {
@@ -53,7 +40,6 @@ function CustomizedMessageInput(props) {
   };
 
   const handleSendFileMessage = (event) => {
-    console.log(event);
     if (event.target.files && event.target.files[0]) {
       // Example of custom validation
       if (event.target.files[0].size > 1 * 1000 * 1000) {
@@ -64,11 +50,9 @@ function CustomizedMessageInput(props) {
       sendFileMessage(channel, {
         // Parameters should be an instance of FileMessageCreateParams
         // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.FileMessageCreateParams.html
-        // https://github.com/sendbird/sendbird-chat-sdk-javascript/blob/main/lib/__definition.d.ts#L361
         file: event.target.files[0],
       })
-        .onSucceeded((message) => {
-          console.log(message);
+        .onSucceeded(() => {
           event.target.value = '';
         })
         .onFailed((error) => {

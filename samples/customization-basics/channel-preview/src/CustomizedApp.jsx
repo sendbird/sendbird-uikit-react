@@ -2,14 +2,12 @@ import { useState } from 'react';
 import ChannelList from '@sendbird/uikit-react/GroupChannelList';
 import Channel from '@sendbird/uikit-react/GroupChannel';
 import ChannelSettings from '@sendbird/uikit-react/ChannelSettings';
-import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 
 import CustomizedChannelPreviewItem from './CustomizedChannelPreviewItem';
 
 export default function CustomizedApp({ isCustomizedPreview }) {
   const [currentChannelUrl, setCurrentChannelUrl] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
-  const store = useSendbirdStateContext();
 
   return (
     <div className="customized-app">
