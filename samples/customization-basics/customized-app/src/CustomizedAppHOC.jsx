@@ -16,7 +16,7 @@ function CustomizedAppHOC(props) {
       theme,
       userListQuery,
       logger,
-      pubsub,
+      pubSub,
     },
   } = props;
 

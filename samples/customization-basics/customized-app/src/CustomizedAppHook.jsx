@@ -19,7 +19,7 @@ export default function CustomizedAppHook() {
       theme,
       userListQuery,
       logger,
-      pubsub,
+      pubSub,
     },
   } = context;
 
