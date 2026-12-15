@@ -30,13 +30,10 @@ function CustomizedMessageInput(props) {
       // Parameters should be an instance of UserMessageCreateParams
       // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.UserMessageCreateParams.html
       message: inputText,
-    })
-      .onSucceeded(() => {
-        setInputText('');
-      })
-      .onFailed((error) => {
-        console.error(error.message);
-      });
+    }).onFailed((error) => {
+      console.error(error.message);
+    });
+    setInputText('');
   };
 
   const handleSendFileMessage = (event) => {
