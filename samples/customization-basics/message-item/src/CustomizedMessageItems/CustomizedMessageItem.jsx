@@ -19,7 +19,7 @@ export default function CustomizedMessageItem(props) {
   };
 
   const onUpdateMessage = (messageId, params) => {
-    onUpdateMessage_(currentChannel, messageId, params);
+    return onUpdateMessage_(currentChannel, messageId, params);
   };
 
   let messageItem = <div />;

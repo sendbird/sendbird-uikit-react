@@ -93,9 +93,11 @@ export default function UserMessage(props) {
                 size="small"
                 variant="contained"
                 color="primary"
-                onClick={() =>
+                onClick={() => {
                   onUpdateMessage(message.messageId, { message: messageText })
-                }
+                    .then(() => setPressedUpdate(false))
+                    .catch((error) => console.error(error));
+                }}
               >
                 Update
               </Button>
