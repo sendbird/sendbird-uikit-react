@@ -1,6 +1,5 @@
 import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
-import React, { useMemo, useCallback } from 'react';
 
 import AdminMessage from './AdminMessage';
 import FileMessage from './FileMessage';
@@ -15,47 +14,39 @@ export default function CustomizedMessageItem(props) {
   const onDeleteMessage_ = sendbirdSelectors.getDeleteMessage(store);
   const onUpdateMessage_ = sendbirdSelectors.getUpdateUserMessage(store);
 
-  const onDeleteMessage = useCallback(
-    (message) => {
-      onDeleteMessage_(currentChannel, message);
-    },
-    [onDeleteMessage_, currentChannel]
-  );
+  const onDeleteMessage = (message) => {
+    onDeleteMessage_(currentChannel, message);
+  };
 
-  const onUpdateMessage = useCallback(
-    (messageId, params) => {
-      onUpdateMessage_(currentChannel, messageId, params);
-    },
-    [onUpdateMessage_, currentChannel]
-  );
+  const onUpdateMessage = (messageId, params) => {
+    onUpdateMessage_(currentChannel, messageId, params);
+  };
 
-  const MessageHOC = useMemo(() => {
-    if (message.isAdminMessage && message.isAdminMessage()) {
-      return () => <AdminMessage message={message} />;
-    } else if (message.isFileMessage && message.isFileMessage()) {
-      return () => (
-        <FileMessage
-          message={message}
-          userId={store.config.userId}
-          onDeleteMessage={onDeleteMessage}
-        />
-      );
-    } else if (message.isUserMessage && message.isUserMessage()) {
-      return () => (
-        <UserMessage
-          message={message}
-          userId={store.config.userId}
-          onDeleteMessage={onDeleteMessage}
-          onUpdateMessage={onUpdateMessage}
-        />
-      );
-    }
-    return () => <div />;
-  }, [message, store.config.userId, onDeleteMessage, onUpdateMessage]);
+  let messageItem = <div />;
+  if (message.isAdminMessage && message.isAdminMessage()) {
+    messageItem = <AdminMessage message={message} />;
+  } else if (message.isFileMessage && message.isFileMessage()) {
+    messageItem = (
+      <FileMessage
+        message={message}
+        userId={store.config.userId}
+        onDeleteMessage={onDeleteMessage}
+      />
+    );
+  } else if (message.isUserMessage && message.isUserMessage()) {
+    messageItem = (
+      <UserMessage
+        message={message}
+        userId={store.config.userId}
+        onDeleteMessage={onDeleteMessage}
+        onUpdateMessage={onUpdateMessage}
+      />
+    );
+  }
 
   return (
     <div id={message.messageId} className="customized-message-item">
-      <MessageHOC />
+      {messageItem}
       <br />
     </div>
   );
