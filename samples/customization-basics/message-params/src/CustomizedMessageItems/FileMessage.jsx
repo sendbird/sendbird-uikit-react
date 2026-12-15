@@ -53,7 +53,7 @@ export default function FileMessage(props) {
           <CardMedia
             className={classes.media}
             title="File thumbnail"
-            image={message.thumbnails[0] || message.url}
+            image={message.thumbnails[0]?.url || message.url}
           />
           <Link href={message.url}>
             <Typography>Download</Typography>

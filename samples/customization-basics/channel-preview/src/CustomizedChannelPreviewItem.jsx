@@ -33,7 +33,7 @@ export default function CustomizedChannelPreviewItem({
   channel,
   currentChannelUrl,
 }) {
-  const classes = useStyles();
+  const { classes } = useStyles();
 
   const store = useSendbirdStateContext();
   const onLeaveChannel = sendbirdSelectors.getLeaveGroupChannel(store);
@@ -63,7 +63,7 @@ export default function CustomizedChannelPreviewItem({
     const [firstMember, secondMember] = membersExcludingMe;
     return (
       <Badge
-        overlap="circle"
+        overlap="circular"
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'right',

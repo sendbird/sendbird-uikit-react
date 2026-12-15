@@ -22,6 +22,7 @@ export default function CustomizedApp({ isCustomizedPreview }) {
             onChannelSelect={(channel) => {
               setCurrentChannelUrl(channel?.url ?? null);
             }}
+            selectedChannelUrl={currentChannelUrl}
             renderChannelPreview={
               isCustomizedPreview
                 ? ({ channel }) => (

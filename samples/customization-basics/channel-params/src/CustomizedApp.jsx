@@ -29,6 +29,7 @@ export default function CustomizedApp({ isCustomParams }) {
             onChannelSelect={(channel) => {
               setCurrentChannelUrl(channel?.url ?? null);
             }}
+            selectedChannelUrl={currentChannelUrl}
             onBeforeCreateChannel={
               isCustomParams ? handleOnBeforeCreateChannel : null
             }

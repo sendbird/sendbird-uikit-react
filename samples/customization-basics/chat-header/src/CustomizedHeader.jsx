@@ -24,13 +24,13 @@ const useStyles = makeStyles()({
   chatHeader: {
     height: 64,
     overflow: 'hidden',
-    boxSizing: 'boder-box',
+    boxSizing: 'border-box',
     borderBottom: '1px solid rgba(0, 0, 0, 0.12)',
   },
 });
 
 function CustomizedHeader(props) {
-  const classes = useStyles();
+  const { classes } = useStyles();
   const channelStore = useGroupChannelContext();
   const channel = channelStore?.currentChannel || {};
   const store = useSendbirdStateContext();
@@ -49,7 +49,7 @@ function CustomizedHeader(props) {
     const [firstMember, secondMember] = membersExcludingMe;
     return (
       <Badge
-        overlap="circle"
+        overlap="circular"
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'right',

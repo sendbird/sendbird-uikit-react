@@ -33,6 +33,7 @@ export default function CustomizedApp({ isCustomQuery }) {
             onChannelSelect={(channel) => {
               setCurrentChannelUrl(channel?.url ?? null);
             }}
+            selectedChannelUrl={currentChannelUrl}
             channelListQueryParams={isCustomQuery ? queries : null}
           />
         </div>

@@ -56,6 +56,7 @@ export default function CustomizedApp({ useCustomType }) {
             onChannelSelect={(channel) => {
               setCurrentChannelUrl(channel?.url ?? null);
             }}
+            selectedChannelUrl={currentChannelUrl}
           />
         </div>
         <div className="sendbird-app__conversation-wrap">
