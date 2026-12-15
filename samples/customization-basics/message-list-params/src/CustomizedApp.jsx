@@ -12,9 +12,7 @@ export default function CustomizedApp({ isOnlyMe }) {
   const queries = useMemo(
     () => ({
       senderUserIdsFilter: [config.userId],
-      prevResultSize: 30,
-      includeReplies: false,
-      includeReactions: false,
+      prevResultLimit: 30,
     }),
     []
   );
@@ -34,6 +32,7 @@ export default function CustomizedApp({ isOnlyMe }) {
         </div>
         <div className="sendbird-app__conversation-wrap">
           <Channel
+            key={isOnlyMe ? 'my-messages' : 'all-messages'}
             channelUrl={currentChannelUrl}
             onChatHeaderActionClick={() => {
               setShowSettings(true);

@@ -33,7 +33,7 @@ export default function CustomizedApp({ isCustomQuery }) {
             onChannelSelect={(channel) => {
               setCurrentChannelUrl(channel?.url ?? null);
             }}
-            queries={isCustomQuery ? queries : null}
+            channelListQueryParams={isCustomQuery ? queries : null}
           />
         </div>
         <div className="sendbird-app__conversation-wrap">
