@@ -10,22 +10,14 @@ import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/conte
 export default function CustomizedMessageItem(props) {
   const { message } = props;
   const store = useSendbirdStateContext();
-  const { currentChannel } = useGroupChannelContext();
+  const { currentChannel, updateUserMessage } = useGroupChannelContext();
   const onDeleteMessage_ = sendbirdSelectors.getDeleteMessage(store);
-  const onUpdateMessage_ = sendbirdSelectors.getUpdateUserMessage(store);
 
   const onDeleteMessage = useCallback(
     (message) => {
       onDeleteMessage_(currentChannel, message);
     },
     [onDeleteMessage_, currentChannel]
-  );
-
-  const onUpdateMessage = useCallback(
-    (messageId, params) => {
-      onUpdateMessage_(currentChannel, messageId, params);
-    },
-    [onUpdateMessage_, currentChannel]
   );
 
   const MessageHOC = useMemo(() => {
@@ -45,12 +37,12 @@ export default function CustomizedMessageItem(props) {
           message={message}
           userId={store.config.userId}
           onDeleteMessage={onDeleteMessage}
-          onUpdateMessage={onUpdateMessage}
+          onUpdateMessage={updateUserMessage}
         />
       );
     }
     return () => <div />;
-  }, [message, store.config.userId, onDeleteMessage, onUpdateMessage]);
+  }, [message, store.config.userId, onDeleteMessage, updateUserMessage]);
 
   return (
     <div id={message.messageId} className="customized-message-item">

@@ -25,10 +25,11 @@ export default function CustomizedApp({ isCustomizedPreview }) {
             selectedChannelUrl={currentChannelUrl}
             renderChannelPreview={
               isCustomizedPreview
-                ? ({ channel }) => (
+                ? ({ channel, onLeaveChannel }) => (
                     <CustomizedChannelPreviewItem
                       currentChannelUrl={currentChannelUrl}
                       channel={channel}
+                      onLeaveChannel={onLeaveChannel}
                     />
                   )
                 : null

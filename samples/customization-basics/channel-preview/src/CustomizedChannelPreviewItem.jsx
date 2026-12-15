@@ -2,19 +2,16 @@ import { useMemo, useState } from 'react';
 import {
   Avatar,
   Badge,
-  Button,
   Card,
   CardHeader,
-  Fade,
-  Paper,
-  Popper,
+  Menu,
+  MenuItem,
   Typography,
   IconButton as MIconButton,
 } from '@mui/material';
 import { MoreVert as MoreVertIcon } from '@mui/icons-material';
 import { makeStyles, withStyles } from 'tss-react/mui';
 import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
-import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
 
 const SmallAvatar = withStyles(Avatar, (theme) => ({
   root: {
@@ -32,11 +29,11 @@ const useStyles = makeStyles()((theme) => ({
 export default function CustomizedChannelPreviewItem({
   channel,
   currentChannelUrl,
+  onLeaveChannel,
 }) {
   const { classes } = useStyles();
 
   const store = useSendbirdStateContext();
-  const onLeaveChannel = sendbirdSelectors.getLeaveGroupChannel(store);
 
   // props
   const { name } = channel;
@@ -44,7 +41,6 @@ export default function CustomizedChannelPreviewItem({
   const { lastMessage } = channel;
 
   //useState
-  const [openLeaveChannel, setOpenLeaveChannel] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
 
   // useMemo
@@ -111,45 +107,39 @@ export default function CustomizedChannelPreviewItem({
   // event handlers
   const handleClickChannelPreviewMenu = (event) => {
     setAnchorEl(event.currentTarget);
-    setOpenLeaveChannel(!openLeaveChannel);
     event.stopPropagation();
   };
 
-  const handleBlurChannelPreviewItem = (event) => {
-    setOpenLeaveChannel(false);
+  const handleCloseChannelPreviewMenu = () => {
+    setAnchorEl(null);
   };
 
-  const handleClickLeaveChannel = (event) => {
-    onLeaveChannel(channel);
+  const handleClickLeaveChannel = () => {
+    setAnchorEl(null);
+    onLeaveChannel();
   };
 
   return (
     <div className="customized-channelpreview-item">
-      <Popper
-        transition
-        id="popper-id"
-        open={openLeaveChannel}
+      <Menu
         anchorEl={anchorEl}
-        placement="right-start"
+        open={Boolean(anchorEl)}
+        onClose={handleCloseChannelPreviewMenu}
+        onClick={(event) => event.stopPropagation()}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
       >
-        {({ TransitionProps }) => (
-          <Fade {...TransitionProps} timeout={350}>
-            <Paper>
-              <Button onClick={handleClickLeaveChannel}>Leave Channel</Button>
-            </Paper>
-          </Fade>
-        )}
-      </Popper>
+        <MenuItem onClick={handleClickLeaveChannel}>Leave Channel</MenuItem>
+      </Menu>
       <Card className={isCurrentChannel ? classes.selected : ''} square>
         <CardHeader
           avatar={channelAvatar}
           action={
             <MIconButton
-              aria-describedby="popper-id"
+              aria-haspopup="true"
               aria-label="settings"
               size="small"
               onClick={handleClickChannelPreviewMenu}
-              onBlur={handleBlurChannelPreviewItem}
             >
               <MoreVertIcon />
             </MIconButton>
