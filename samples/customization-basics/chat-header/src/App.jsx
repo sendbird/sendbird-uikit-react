@@ -44,7 +44,12 @@ export default function App() {
           </ButtonGroup>
         </div>
       </div>
-      <SendbirdProvider appId={APP_ID} userId={USER_ID} nickname={NICKNAME}>
+      <SendbirdProvider
+        appId={APP_ID}
+        userId={USER_ID}
+        nickname={NICKNAME}
+        accessToken={ACCESS_TOKEN}
+      >
         <CustomizedApp isCustomizedHeader={isCustomizedHeader} />
       </SendbirdProvider>
     </div>
