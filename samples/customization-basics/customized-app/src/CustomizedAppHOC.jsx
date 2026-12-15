@@ -28,7 +28,7 @@ function CustomizedAppHOC(props) {
       <div className="sendbird-app__channellist-wrap">
         <SBChannelList
           onChannelSelect={(channel) => {
-            setCurrentChannelUrl(channel.url);
+            setCurrentChannelUrl(channel?.url ?? null);
           }}
         />
       </div>
@@ -43,7 +43,7 @@ function CustomizedAppHOC(props) {
       {showSettings && (
         <div className="sendbird-app__settingspanel-wrap">
           <SBChannelSettings
-            channelUrl={channelUrl}
+            channelUrl={currentChannelUrl}
             onCloseClick={() => {
               setShowSettings(false);
             }}

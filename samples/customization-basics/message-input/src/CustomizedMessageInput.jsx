@@ -5,7 +5,7 @@ import {
   Send as SendIcon,
 } from '@mui/icons-material';
 import { makeStyles } from 'tss-react/mui';
-import { useChannelContext } from '@sendbird/uikit-react/Channel/context';
+import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/context';
 import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
 
@@ -20,9 +20,12 @@ function CustomizedMessageInput(props) {
   const sendUserMessage = sendbirdSelectors.getSendUserMessage(store);
   const sendFileMessage = sendbirdSelectors.getSendFileMessage(store);
 
-  const channelStore = useChannelContext();
-  const channel = channelStore?.currentGroupChannel;
-  const disabled = channelStore?.disabled;
+  const channelStore = useGroupChannelContext();
+  const channel = channelStore?.currentChannel;
+  const disabled =
+    !channel ||
+    (channel.isFrozen && channel.myRole !== 'operator') ||
+    channel.myMutedState === 'muted';
 
   const classes = useStyles();
 
@@ -64,7 +67,7 @@ function CustomizedMessageInput(props) {
         // https://github.com/sendbird/sendbird-chat-sdk-javascript/blob/main/lib/__definition.d.ts#L361
         file: event.target.files[0],
       })
-        .onSuccess((message) => {
+        .onSucceeded((message) => {
           console.log(message);
           event.target.value = '';
         })

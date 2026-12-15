@@ -27,7 +27,7 @@ export default function CustomizedApp({ isCustomParams }) {
               setCurrentChannelUrl(channel.url);
             }}
             onChannelSelect={(channel) => {
-              setCurrentChannelUrl(channel.url);
+              setCurrentChannelUrl(channel?.url ?? null);
             }}
             onBeforeCreateChannel={
               isCustomParams ? handleOnBeforeCreateChannel : null
@@ -45,7 +45,7 @@ export default function CustomizedApp({ isCustomParams }) {
         {showSettings && (
           <div className="sendbird-app__settingspanel-wrap">
             <ChannelSettings
-              channelUrl={channelUrl}
+              channelUrl={currentChannelUrl}
               onCloseClick={() => {
                 setShowSettings(false);
               }}

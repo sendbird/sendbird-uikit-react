@@ -42,7 +42,7 @@ function CustomizedHeader(props) {
     if (channel.coverUrl) {
       return <Avatar src={channel.coverUrl} />;
     }
-    const { members } = channel;
+    const members = channel.members ?? [];
     const membersExcludingMe = members.filter(
       (member) => member.userId !== userId
     );
@@ -71,7 +71,7 @@ function CustomizedHeader(props) {
     if (channelName) {
       return channelName;
     }
-    const membersNamesExcludingMe = channel.members
+    const membersNamesExcludingMe = (channel.members ?? [])
       .filter((member) => member.userId !== userId)
       .map((member) => member.nickname || member.userId)
       .join(', ');

@@ -31,7 +31,7 @@ export default function CustomizedAppHook() {
             setCurrentChannelUrl(channel.url);
           }}
           onChannelSelect={(channel) => {
-            setCurrentChannelUrl(channel.url);
+            setCurrentChannelUrl(channel?.url ?? null);
           }}
         />
       </div>
@@ -46,7 +46,7 @@ export default function CustomizedAppHook() {
       {showSettings && (
         <div className="sendbird-app__settingspanel-wrap">
           <SBChannelSettings
-            channelUrl={channelUrl}
+            channelUrl={currentChannelUrl}
             onCloseClick={() => {
               setShowSettings(false);
             }}

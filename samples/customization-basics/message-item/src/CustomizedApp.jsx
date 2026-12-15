@@ -18,7 +18,7 @@ export default function CustomizedApp({ customizedMessage }) {
               setCurrentChannelUrl(channel.url);
             }}
             onChannelSelect={(channel) => {
-              setCurrentChannelUrl(channel.url);
+              setCurrentChannelUrl(channel?.url ?? null);
             }}
           />
         </div>
@@ -45,7 +45,7 @@ export default function CustomizedApp({ customizedMessage }) {
         {showSettings && (
           <div className="sendbird-app__settingspanel-wrap">
             <ChannelSettings
-              channelUrl={channelUrl}
+              channelUrl={currentChannelUrl}
               onCloseClick={() => {
                 setShowSettings(false);
               }}

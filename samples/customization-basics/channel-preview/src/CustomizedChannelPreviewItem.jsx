@@ -163,7 +163,7 @@ export default function CustomizedChannelPreviewItem({
                   (lastMessage.message.length < 60
                     ? lastMessage.message
                     : `${lastMessage.message.slice(0, 60)}...`)}
-                {lastMessage.messageType === 'file' &&
+                {lastMessage.isFileMessage?.() &&
                   (lastMessage.url.length < 30
                     ? lastMessage.url
                     : `${lastMessage.url.slice(0, 30)}...`)}

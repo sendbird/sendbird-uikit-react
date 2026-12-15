@@ -18,7 +18,7 @@ export default function CustomizedApp({ isCustomizedInput }) {
               setCurrentChannelUrl(channel.url);
             }}
             onChannelSelect={(channel) => {
-              setCurrentChannelUrl(channel.url);
+              setCurrentChannelUrl(channel?.url ?? null);
             }}
           />
         </div>
