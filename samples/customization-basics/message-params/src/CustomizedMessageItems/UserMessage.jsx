@@ -95,6 +95,7 @@ export default function UserMessage(props) {
                 size="small"
                 variant="contained"
                 onClick={() => {
+                  changeMessageText(message.message);
                   setPressedUpdate(true);
                 }}
               >
