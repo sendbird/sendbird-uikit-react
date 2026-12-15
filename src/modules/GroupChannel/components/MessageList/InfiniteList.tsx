@@ -57,9 +57,13 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
       if (direction.current === 'bottom') {
         listRef.current.scrollTop = oldScrollTop.current;
       }
+      if (direction.current) {
+        scrollPositionRef.current = listRef.current.scrollHeight - listRef.current.scrollTop;
+        scrollDistanceFromBottomRef.current = scrollPositionRef.current - listRef.current.clientHeight;
+      }
       direction.current = undefined;
     }
-  }, [listRef.current, messages.length]);
+  }, [messages.length]);
 
   const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(async () => {
     if (!listRef.current) return;

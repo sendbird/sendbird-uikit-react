@@ -52,4 +52,40 @@ test.describe('group channel — jump to a message off screen', () => {
     await expect(target).toHaveClass(/sendbird-msg-hoc__animated/, { timeout: SERVER_RESPONSE_TIMEOUT });
     await expect(target).toBeInViewport();
   });
+
+  test('stays on a quoted message this browser has never loaded when the page after it arrives late (CLNP-9133)', async ({ page, workerUser, createChannel }) => {
+    const channel = await createChannel({ seedMessage: null });
+    const parent = `[sp-quote-late] parent ${Date.now()}`;
+    const parentId = await platform.sendMessage(channel.url, workerUser.userId, parent);
+    await platform.seedMessages(channel.url, workerUser.userId, 40, '[sp-quote-late] gap');
+    const reply = `[sp-quote-late] reply ${Date.now()}`;
+    await platform.replyToMessage(channel.url, parentId, workerUser.userId, reply, true);
+
+    await openFirstGroupChannel(page, { userId: workerUser.userId, groupChannel_replyType: 'QUOTE_REPLY', localCacheEnabled: 'false' });
+    const replyMessage = messageByText(page, reply);
+    await expect(replyMessage).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    await expect(messageById(page, parentId)).toHaveCount(0);
+
+    let releaseNextPage!: () => void;
+    const nextPageReleased = new Promise<void>((resolve) => { releaseNextPage = resolve; });
+    let heldNextPages = 0;
+    await page.route(/\/group_channels\/[^/]+\/messages\?/, async (route) => {
+      if (new URL(route.request().url()).searchParams.get('prev_limit') === '0') {
+        heldNextPages += 1;
+        await nextPageReleased;
+      }
+      await route.continue();
+    });
+
+    await replyMessage.locator('.sendbird-quote-message').click();
+    const target = messageById(page, parentId);
+    await expect(target).toHaveClass(/sendbird-msg-hoc__animated/, { timeout: SERVER_RESPONSE_TIMEOUT });
+    await expect.poll(() => heldNextPages).toBe(1);
+    await expect(replyMessage).toHaveCount(0);
+
+    releaseNextPage();
+    await expect(replyMessage).toHaveCount(1, { timeout: SERVER_RESPONSE_TIMEOUT });
+    await page.waitForTimeout(500);
+    await expect(target).toBeInViewport();
+  });
 });
