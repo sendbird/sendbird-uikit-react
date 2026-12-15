@@ -81,12 +81,12 @@ Try [importing components on StackBlitz](https://stackblitz.com/github/sendbird/
 import SBConversation from '@sendbird/uikit-react/GroupChannel';
 import SBChannelList from '@sendbird/uikit-react/GroupChannelList';
 import SBChannelSettings from '@sendbird/uikit-react/ChannelSettings';
-import withSendBird from '@sendbird/uikit-react/withSendbird';
+import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
 ```
 
 ### Referring to StackBlitz
 
-Each StackBlitz sample has `App.js` and `CustomizedApp.js` which operate based on the imported `const.js`. StackBlitz is a code editor that provides an instant live preview. The preview has two buttons placed at the top center. If you click the left button, you will see unaltered `App.js`. If you click the right button, you will see the customized component from `CustomizedApp.js`, and any changes you make on them applied and rendered on the live preview.
+Each StackBlitz sample from [Message item](#message-item) to [Channel params](#channel-params) has `App.jsx` and `CustomizedApp.jsx` which operate based on the imported `const.js`. StackBlitz is a code editor that provides an instant live preview. The preview has two buttons placed at the top center. The left button shows the default behavior, and the right button applies the customization in `CustomizedApp.jsx`. Any changes you make there are applied and rendered on the live preview.
 
 The source of each sample is in [`customization-basics`](./customization-basics). Set your own `APP_ID` in `src/const.js` before you try a sample; the preview shows a reminder until you do.
 
@@ -100,20 +100,14 @@ This section explains what you need to know before testing the sample app.
 
 ### Message item
 
-The **renderChatItem** is a `ReactElement` prop in the Channel component which you can use to customize `message` by setting a function. This prop provides three arguments: **message**, **onUpdateMessage**, and **onDeleteMessage**. The **message** represents an already sent or received message of an `BaseMessage` object; **onUpdateMessage** and **onDeleteMessage** are callback functions which you can implement with custom code for events related to the corresponding user actions.
+The **renderMessage** is a `ReactElement` prop in the **<GroupChannel />** component which you can use to customize `message` by setting a function. The function receives an object whose **message** represents an already sent or received message of a `BaseMessage` object. To update or delete the message, `CustomizedMessageItem` gets the functions from `sendbirdSelectors`.
 
 Try your [message item on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-item).
 
 ```javascript
 <GroupChannel
-  renderChatItem={({
-      message,
-      onDeleteMessage,
-      onUpdateMessage,
-      onResendMessage,
-      emojiContainer,
-  }) => (
-    <CustomizedMessageItem />
+  renderMessage={({ message }) => (
+    <CustomizedMessageItem message={message} />
   )}
 >
 ```
@@ -122,7 +116,7 @@ Try your [message item on StackBlitz](https://stackblitz.com/github/sendbird/sen
 
 ### Message list params
 
-The **messageListQueryParams** is an `instance` prop in the `<GroupChannel/>` component which you can use to retrieve a list of messages by specifying the properties of `MessageListParams`.
+The **messageListQueryParams** is an `object` prop in the `<GroupChannel/>` component which you can use to retrieve a list of messages by specifying the properties of `MessageCollectionParams` and `MessageFilterParams`.
 
 Try your [message list params on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-list-params).
 
@@ -132,20 +126,18 @@ Try your [message list params on StackBlitz](https://stackblitz.com/github/sendb
 // Pass arguments in JSON data input format to the query instance.
 const queryParams = useMemo(() => ({
   // use object json type input, don't create sendbird query instance
-  // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.MessageListParams.html
-  // https://github.com/sendbird/sendbird-chat-sdk-javascript/blob/main/lib/__definition.d.ts#L764
+  // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_groupChannel.MessageCollectionParams.html
+  // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_groupChannel.MessageFilterParams.html
   senderUserIdsFilter: [USER_ID],
-  prevResultSize: 30,
-  includeReplies: false,
-  includeReactions: false,
-}));
+  prevResultLimit: 30,
+}), []);
 
 <GroupChannel messageListQueryParams={queryParams} />;
 ```
 
 ### Message params
 
-The **onBeforeSendUserMessage**, **onBeforeSendFileMessage**, and **onBeforeUpdateUserMessage** are `callback function` props in the **<GroupChannel />** component. The first two execute additional operations for a user message and a file message respectively; the corresponding modified messages are returned through the **text** and the **file** arguments respectively. The **onBeforeUpdateUserMessage** executes additional operations for a user message before updating it.
+The **onBeforeSendUserMessage**, **onBeforeSendFileMessage**, and **onBeforeUpdateUserMessage** are `callback function` props in the **<GroupChannel />** component. Each one receives the params of the message about to be sent or updated, as a `UserMessageCreateParams`, `FileMessageCreateParams` or `UserMessageUpdateParams` object, and returns the params to use instead.
 
 Try your [message params on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-params)
 
@@ -159,13 +151,11 @@ Try your [message params on StackBlitz](https://stackblitz.com/github/sendbird/s
 >
 ```
 
-In order to complete an operation you intend to carry out with each function, you should return `UserMessageCreateParams`, `UserMessageUpdateParams` and `FileMessageCreateParams` objects.
+In order to complete an operation you intend to carry out with each function, you should return `UserMessageCreateParams`, `UserMessageUpdateParams` and `FileMessageCreateParams` objects. Spread the params you receive so that the fields UIKit has already set, such as the reply and mention fields, are kept.
 
 ```javascript
-const handleUpdateUserMessage = ({ message }) => {
-  const userMessageParams = {};
-  userMessageParams.message = message;
-  return userMessageParams;
+const handleUpdateUserMessage = (params) => {
+  return { ...params, customType: 'highlight' };
 };
 ```
 
@@ -173,7 +163,7 @@ Find out more about `UserMessageCreateParams`, `UserMessageUpdateParams` and `Fi
 
 ### Chat header
 
-The **renderChatHeader** is a `ReactElement` prop in the **<GroupChannel />** component which you can use to customize the header of `channel` by setting a function. This prop provides two arguments: **channel** and **user**. The channel refers to a `GroupChannel` object which is a collection of properties necessary to render the current channel view. The **user** refers to a `User` object which represents the current user.
+The **renderChannelHeader** is a `ReactElement` prop in the **<GroupChannel />** component which you can use to customize the header of `channel` by setting a function. The function doesn't receive the channel or the user, so `CustomizedHeader` reads the current `GroupChannel` object from `useGroupChannelContext()` and the current user ID from `useSendbirdStateContext()`.
 
 Try your [chat header on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/chat-header)
 
@@ -189,7 +179,7 @@ Try your [chat header on StackBlitz](https://stackblitz.com/github/sendbird/send
 
 ### Message input
 
-The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. This prop provides three arguments: **channel**, **user**, and **disabled**. The **channel** refers to a `GroupChannel` object which is a collection of properties necessary to render the current channel view. The **user** refers to a `User` object which represents the current user. The **disabled** refers to whether to enable the message input box or not.
+The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. The function receives no arguments, so `CustomizedMessageInput` reads the current `GroupChannel` object from `useGroupChannelContext()` and gets the functions that send messages from `sendbirdSelectors`.
 
 Try your [message input on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-input)
 
@@ -205,34 +195,33 @@ Try your [message input on StackBlitz](https://stackblitz.com/github/sendbird/se
 
 ### Channel preview item
 
-The **renderChannelPreview** is a `ReactElement` prop in the **<GroupChannelList />** component which allows you to customize channel preview by setting a function. This prop provides two arguments: **channel** and **onLeaveChannel**. The **channel** refers to a `GroupChannel` object which is a collection of properties necessary to render the current channel view. The **onLeaveChannel** has a callback function as an argument which can be implemented with custom code for events related to the corresponding user action.
+The **renderChannelPreview** is a `ReactElement` prop in the **<GroupChannelList />** component which allows you to customize channel preview by setting a function. The function receives an object that includes **channel** and **onLeaveChannel**. The **channel** refers to a `GroupChannel` object which is a collection of properties necessary to render the current channel view. The **onLeaveChannel** is a function that takes no arguments and makes the current user leave the channel.
 
 Try your [channel preview item on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/channel-preview)
 
 ```javascript
 <GroupChannelList
   renderChannelPreview={({ channel, onLeaveChannel }) => (
-    <CustomizedChannelPreviewItem />
+    <CustomizedChannelPreviewItem channel={channel} onLeaveChannel={onLeaveChannel} />
   )}
 >
 ```
 
-#### CustomizedChannelPreviewItem.js
+#### CustomizedChannelPreviewItem.jsx
 
-You can make your own customized channel preview item component in this file. You can use the **onLeaveChannel** function in the component.
+You can make your own customized channel preview item component in this file. Call the **onLeaveChannel** function from the props to leave the channel.
 
 ```javascript
 const CustomizedChannelPreviewItem = (props) => {
-  const { channel } = props;
-  const onLeaveChannel = sendbirdSelectors.getLeaveGroupChannel(store);
+  const { channel, onLeaveChannel } = props;
   ...
-  onLeaveChannel(channel);
+  onLeaveChannel();
 }
 ```
 
 ### Channel list query
 
-The **channelListQueryParams** is an `instance` prop in the **<GroupChannelList />** component which filters channels by using its options.
+The **channelListQueryParams** is an `object` prop in the **<GroupChannelList />** component which filters channels by using its options.
 
 Try your [channel list query item on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/channel-list-query)
 
@@ -246,22 +235,22 @@ Try your [channel list query item on StackBlitz](https://stackblitz.com/github/s
     includeEmpty: true,
     limit: 50,
     order: 'chronological',
-  }));
+  }), []);
 
 <GroupChannelList
   channelListQueryParams={queryParams}
 >
 ```
 
-Find out more about `ChannelListQuery` and `ApplicationUserListQuery` on the [API reference of Sendbird Chat SDK for JavaScript](https://sendbird.com/docs/chat/v4/javascript/ref/modules/_sendbird_chat_groupChannel.html).
+Find out more about `GroupChannelListQueryParams` on the [API reference of Sendbird Chat SDK for JavaScript](https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_groupChannel.GroupChannelListQueryParams.html).
 
 ### Channel params
 
-The **onBeforeCreateChannel** is a prop of the **ChannelList** component which can be implemented with custom code for events related to the corresponding user actions.
+The **onBeforeCreateChannel** is a prop of the **<GroupChannelList />** component which can be implemented with custom code for events related to the corresponding user actions.
 
 Try your [channel param on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/channel-params)
 
-> Note: you can create a channel using `GroupChannelParams`.
+> Note: you can create a channel using `GroupChannelCreateParams`.
 
 ```javascript
 <GroupChannelList
@@ -269,15 +258,15 @@ Try your [channel param on StackBlitz](https://stackblitz.com/github/sendbird/se
 >
 ```
 
-You can get an array of **selectedUsers** in a function argument. In order to complete an operation you intend to carry out with the function, you should return an instance of `GroupChannelCreateParams` object after specifying its properties.
+You can get an array of **selectedUsers** in a function argument. In order to complete an operation you intend to carry out with the function, you should return a `GroupChannelCreateParams` object after specifying its properties.
 
 ```javascript
 const handleOnBeforeCreateChannel = (selectedUsers) => {
-  const channelParams: GroupChannelCreateParams = {
+  const channelParams = {
     name: 'Hello Sendbird!',
     invitedUserIds: selectedUsers,
     coverUrl: null,
-    customType: HIGHLIGHT,
+    customType: 'superSecretNest',
     isDistinct: true,
   };
 
