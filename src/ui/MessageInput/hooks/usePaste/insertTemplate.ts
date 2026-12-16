@@ -1,5 +1,5 @@
 import { Word } from './types';
-import { sanitizeString } from '../../utils';
+import { escapeHtml } from '../../utils';
 import renderMentionLabelToString from '../../../MentionUserLabel/renderToString';
 
 export function insertTemplateToDOM(templateList: Word[]): void {
@@ -8,7 +8,7 @@ export function insertTemplateToDOM(templateList: Word[]): void {
     if (userId) {
       return renderMentionLabelToString({ userId, nickname: text });
     }
-    return sanitizeString(text);
+    return escapeHtml(text);
   })
     .join(' ')
   // add a space at the end of the mention, else cursor/caret wont work

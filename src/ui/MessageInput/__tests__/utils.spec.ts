@@ -1,6 +1,7 @@
 import jsdom from 'jsdom';
 import {
   decodeSanitizedString,
+  escapeHtml,
   extractTextAndMentions,
   nodeListToArray,
   sanitizeString,
@@ -116,6 +117,30 @@ describe('Utils/decodeSanitizedString', () => {
     expect(decodeSanitizedString('')).toBe('');
     expect(decodeSanitizedString(undefined)).toBe('');
     expect(decodeSanitizedString(null as any)).toBe('');
+  });
+});
+
+describe('Utils/escapeHtml', () => {
+  it('should escape &, < and >', () => {
+    expect(escapeHtml('a < b > c & d')).toBe('a &lt; b &gt; c &amp; d');
+  });
+
+  it('should escape the & of a character reference so that it stays as written', () => {
+    expect(escapeHtml('&#60; &lt; &region=us')).toBe('&amp;#60; &amp;lt; &amp;region=us');
+  });
+
+  it('should give back the original text when the result is parsed as HTML', () => {
+    const input = '?a=1&region=us&param=2&current=3 &lt; &#60; <b>x</b> "q" \'s\' 안녕 🙂  ';
+    const div = document.createElement('div');
+    div.innerHTML = escapeHtml(input);
+    expect(div.textContent).toBe(input);
+    expect(div.children).toHaveLength(0);
+  });
+
+  it('should return an empty string for an empty or missing input', () => {
+    expect(escapeHtml('')).toBe('');
+    expect(escapeHtml(undefined)).toBe('');
+    expect(escapeHtml(null as any)).toBe('');
   });
 });
 
