@@ -36,9 +36,11 @@ function CustomizedMessageInput(props) {
   };
 
   const handleSendFileMessage = (event) => {
-    if (event.target.files && event.target.files[0]) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) {
       // Example of custom validation
-      if (event.target.files[0].size > 1 * 1000 * 1000) {
+      if (file.size > 1 * 1000 * 1000) {
         alert('Image size is greater than 1MB');
         return;
       }
@@ -46,14 +48,10 @@ function CustomizedMessageInput(props) {
       sendFileMessage({
         // Parameters should be an instance of FileMessageCreateParams
         // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.FileMessageCreateParams.html
-        file: event.target.files[0],
-      })
-        .then(() => {
-          event.target.value = '';
-        })
-        .catch((error) => {
-          console.error(error.stack);
-        });
+        file,
+      }).catch((error) => {
+        console.error(error.stack);
+      });
       setQuoteMessage(null);
     }
   };
