@@ -5,12 +5,14 @@ import {
   Send as SendIcon,
 } from '@mui/icons-material';
 import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/context';
+import QuoteMessageInput from '@sendbird/uikit-react/ui/QuoteMessageInput';
 
 function CustomizedMessageInput(props) {
   const {
     currentChannel: channel,
     sendUserMessage,
     sendFileMessage,
+    quoteMessage,
     setQuoteMessage,
   } = useGroupChannelContext();
   const disabled =
@@ -62,6 +64,12 @@ function CustomizedMessageInput(props) {
 
   return (
     <div className="customized-message-input">
+      {quoteMessage && (
+        <QuoteMessageInput
+          replyingMessage={quoteMessage}
+          onClose={() => setQuoteMessage(null)}
+        />
+      )}
       <Box component="form" sx={{ mx: 3 }} noValidate autoComplete="off">
         <TextField
           disabled={disabled}

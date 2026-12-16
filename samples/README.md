@@ -179,7 +179,7 @@ Try your [chat header on StackBlitz](https://stackblitz.com/github/sendbird/send
 
 ### Message input
 
-The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. The function receives no arguments, so `CustomizedMessageInput` reads the current `GroupChannel` object and the `sendUserMessage` and `sendFileMessage` functions from `useGroupChannelContext()`. Sending through them runs the `onBeforeSendUserMessage` and `onBeforeSendFileMessage` handlers set on **<GroupChannel />** and scrolls the message list to the new message. A message chosen with Reply is sent as the parent of the next message, so the input calls `setQuoteMessage(null)` after sending, as the default input does.
+The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. The function receives no arguments, so `CustomizedMessageInput` reads the current `GroupChannel` object and the `sendUserMessage` and `sendFileMessage` functions from `useGroupChannelContext()`. Sending through them runs the `onBeforeSendUserMessage` and `onBeforeSendFileMessage` handlers set on **<GroupChannel />** and scrolls the message list to the new message. When a message is chosen with Reply, the input shows it with `QuoteMessageInput` from `@sendbird/uikit-react/ui/QuoteMessageInput`, as the default input does. The next message is sent as a reply to it, and closing the preview or sending calls `setQuoteMessage(null)`.
 
 Try your [message input on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-input)
 
