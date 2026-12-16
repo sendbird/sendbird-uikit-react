@@ -13,6 +13,7 @@ type Props = {
 
   onLoadPrevious: () => Promise<void>;
   onLoadNext: () => Promise<void>;
+  hasNext: () => boolean;
   loadThreshold?: number;
 
   typingIndicator?: React.ReactNode;
@@ -30,6 +31,7 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
 
     onLoadPrevious,
     onLoadNext,
+    hasNext,
     loadThreshold = 0.05,
 
     typingIndicator,
@@ -40,6 +42,7 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
   const isFetching = React.useRef(false);
   const direction = React.useRef<'top' | 'bottom'>();
   const oldScrollTop = useRef(0);
+  const isNextPageRequested = useRef(false);
 
   // SideEffect: scroll to bottom on initialized
   useLayoutEffect(() => {
@@ -57,9 +60,13 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
       if (direction.current === 'bottom') {
         listRef.current.scrollTop = oldScrollTop.current;
       }
+      if (direction.current === 'bottom' && isNextPageRequested.current) {
+        scrollPositionRef.current = listRef.current.scrollHeight - listRef.current.scrollTop;
+        scrollDistanceFromBottomRef.current = scrollPositionRef.current - listRef.current.clientHeight;
+      }
       direction.current = undefined;
     }
-  }, [listRef.current, messages.length]);
+  }, [messages.length]);
 
   const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(async () => {
     if (!listRef.current) return;
@@ -82,6 +89,7 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
     } else if (list.scrollHeight - list.scrollTop - list.clientHeight <= threshold) {
       isFetching.current = true;
       direction.current = 'bottom';
+      isNextPageRequested.current = hasNext();
       await onLoadNext();
       isFetching.current = false;
     } else {

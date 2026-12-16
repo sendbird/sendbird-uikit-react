@@ -860,4 +860,265 @@ describe('MessageInput paste (CLNP-8983)', () => {
       expect(params.message).toBe('firsthi @u1 \n');
     });
   });
+
+  describe('over a selection that spans lines (CLNP-9133)', () => {
+    const originalExecCommand = document.execCommand;
+    let innerTextDescriptor;
+
+    const channel = { isGroupChannel: () => true, members: [{ userId: 'u1', nickname: 'u1' }] };
+    const mention = {
+      text: 'hi @u1',
+      html: '<span class="sendbird-word">hi</span>'
+        + '<span class="sendbird-word"><span class="sendbird-word__mention" data-userid="u1">@u1</span></span>',
+    };
+
+    const select = ([startNode, startOffset], [endNode, endOffset]) => {
+      const range = document.createRange();
+      range.setStart(startNode, startOffset);
+      range.setEnd(endNode, endOffset);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    };
+
+    const insertHTMLOverSelection = (value) => {
+      const range = window.getSelection().getRangeAt(0);
+      range.deleteContents();
+      const fragment = range.createContextualFragment(value);
+      const last = fragment.lastChild;
+      range.insertNode(fragment);
+      range.setStart(last, last.length);
+      range.collapse(true);
+    };
+
+    const browserDeleteLeaves = (innerHTML, caret) => {
+      document.execCommand = vi.fn((command, showUI, value) => {
+        const input = screen.getByRole('textbox');
+        if (command === 'delete') {
+          input.innerHTML = innerHTML;
+          placeCaret(...caret(input));
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        }
+        if (command === 'insertHTML') {
+          insertHTMLOverSelection(value);
+          return true;
+        }
+        return false;
+      });
+    };
+
+    const sendPastedOver = ({ innerHTML = '', selection, text, html, withChannel }) => {
+      const onSendMessage = vi.fn();
+      render(<MessageInput onSendMessage={onSendMessage} channel={withChannel ? channel : undefined} />);
+      const input = screen.getByRole('textbox');
+      input.innerHTML = innerHTML;
+      select(...selection(input));
+      pasteText(input, text, html);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onSendMessage).toHaveBeenCalledTimes(1);
+      return onSendMessage.mock.calls[0][0];
+    };
+
+    beforeEach(() => {
+      innerTextDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText');
+      Object.defineProperty(HTMLElement.prototype, 'innerText', {
+        configurable: true,
+        get() {
+          return this.textContent;
+        },
+      });
+      document.execCommand = vi.fn((command, showUI, value) => {
+        if (command !== 'insertHTML') return false;
+        insertHTMLOverSelection(value);
+        return true;
+      });
+    });
+
+    afterEach(() => {
+      document.execCommand = originalExecCommand;
+      if (innerTextDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'innerText', innerTextDescriptor);
+      } else {
+        delete HTMLElement.prototype.innerText;
+      }
+    });
+
+    describe('with lines the browser keeps in <div> blocks', () => {
+      const twoLines = 'first<div>second</div>';
+      const threeLines = 'first<div>second</div><div>third</div>';
+      const inLine = (el, line) => el.childNodes[line].firstChild;
+
+      it('lets the browser delete the selection, then drops the <br> it leaves', () => {
+        browserDeleteLeaves('<br>', (el) => [el, 0]);
+        const params = sendPastedOver({
+          innerHTML: twoLines,
+          selection: (el) => [[el.firstChild, 0], [inLine(el, 1), 6]],
+          text: 'Z',
+        });
+        expect(document.execCommand).toHaveBeenCalledWith('delete');
+        expect(params.message).toBe('Z');
+      });
+
+      it('joins the lines around the selection', () => {
+        browserDeleteLeaves(
+          'fi<span style="font-family: var(--sendbird-font-family-default);">rd</span>',
+          (el) => [el.firstChild, 2],
+        );
+        const params = sendPastedOver({
+          innerHTML: threeLines,
+          selection: (el) => [[el.firstChild, 2], [inLine(el, 2), 3]],
+          text: 'Z',
+        });
+        expect(params.message).toBe('fiZrd');
+      });
+
+      it('keeps the line the selection starts on', () => {
+        browserDeleteLeaves('first<div><br></div>', (el) => [el.lastChild, 0]);
+        const params = sendPastedOver({
+          innerHTML: threeLines,
+          selection: (el) => [[inLine(el, 1), 0], [inLine(el, 2), 5]],
+          text: 'Z',
+        });
+        expect(params.message).toBe('first\nZ');
+      });
+
+      it('replaces every selected line with a pasted mention', () => {
+        browserDeleteLeaves('<br>', (el) => [el, 0]);
+        const params = sendPastedOver({
+          innerHTML: twoLines,
+          selection: (el) => [[el.firstChild, 0], [inLine(el, 1), 6]],
+          ...mention,
+          withChannel: true,
+        });
+        expect(params.message).toBe('hi @u1 ');
+        expect(params.mentionTemplate).toBe('hi @{u1} ');
+      });
+
+      it('keeps a pasted mention on the line the selection starts on', () => {
+        browserDeleteLeaves('first<div><br></div>', (el) => [el.lastChild, 0]);
+        const params = sendPastedOver({
+          innerHTML: threeLines,
+          selection: (el) => [[inLine(el, 1), 0], [inLine(el, 2), 5]],
+          ...mention,
+          withChannel: true,
+        });
+        expect(params.message).toBe('first\nhi @u1 ');
+        expect(params.mentionTemplate).toBe('first\nhi @{u1} ');
+      });
+
+      it.each([
+        ['empties the input', twoLines, (el) => [[el.firstChild, 0], [inLine(el, 1), 6]], '<br>', (el) => [el, 0]],
+        [
+          'joins the lines',
+          threeLines,
+          (el) => [[el.firstChild, 2], [inLine(el, 2), 3]],
+          'fi<span style="font-family: var(--sendbird-font-family-default);">rd</span>',
+          (el) => [el.firstChild, 2],
+        ],
+      ])('reports no typing change when deleting the selection %s', (_, innerHTML, selection, leftHTML, caret) => {
+        browserDeleteLeaves(leftHTML, caret);
+        const onStartTyping = vi.fn();
+        const onStopTyping = vi.fn();
+        render(<MessageInput onStartTyping={onStartTyping} onStopTyping={onStopTyping} />);
+        const input = screen.getByRole('textbox');
+        input.innerHTML = innerHTML;
+        fireEvent.input(input);
+        select(...selection(input));
+        pasteText(input, 'Z');
+        expect(document.execCommand).toHaveBeenCalledWith('delete');
+        expect(onStartTyping).toHaveBeenCalledTimes(1);
+        expect(onStopTyping).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('with lines the browser keeps as newline text', () => {
+      afterEach(() => {
+        expect(document.execCommand).not.toHaveBeenCalledWith('delete');
+      });
+
+      it('drops the trailing newline when the paste replaces the lines before it', () => {
+        const params = sendPastedOver({
+          selection: (el) => {
+            el.append('first', '\n', '\n');
+            return [[el.childNodes[0], 0], [el.childNodes[1], 1]];
+          },
+          text: 'Z',
+        });
+        expect(params.message).toBe('Z');
+      });
+
+      it('drops the trailing newline when the paste replaces the last line with text', () => {
+        const params = sendPastedOver({
+          selection: (el) => {
+            el.append('first', '\n', 'second', '\n', '\n');
+            return [[el.childNodes[2], 0], [el.childNodes[3], 1]];
+          },
+          text: 'Z',
+        });
+        expect(params.message).toBe('first\nZ');
+      });
+
+      it('drops the trailing newline when a pasted mention replaces the lines before it', () => {
+        const params = sendPastedOver({
+          selection: (el) => {
+            el.append('first', '\n', '\n');
+            return [[el.childNodes[0], 0], [el.childNodes[1], 1]];
+          },
+          ...mention,
+          withChannel: true,
+        });
+        expect(params.message).toBe('hi @u1 ');
+      });
+
+      it('keeps a blank line that follows the selection', () => {
+        const params = sendPastedOver({
+          selection: (el) => {
+            el.append('first', '\n', '\n', '\n');
+            return [[el.childNodes[0], 0], [el.childNodes[1], 1]];
+          },
+          text: 'Z',
+        });
+        expect(params.message).toBe('Z\n\n');
+      });
+
+      it('keeps the trailing newline when the selection starts inside a line', () => {
+        const params = sendPastedOver({
+          selection: (el) => {
+            el.append('first', '\n', '\n');
+            return [[el.childNodes[0], 2], [el.childNodes[1], 1]];
+          },
+          text: 'Z',
+        });
+        expect(params.message).toBe('fiZ\n');
+      });
+
+      it('keeps the trailing newline of the edited message when the selection ends inside a line', () => {
+        const onUpdateMessage = vi.fn();
+        render(<MessageInput isEdit message={{ messageId: 1, message: 'first\n' }} onUpdateMessage={onUpdateMessage} />);
+        const input = screen.getByRole('textbox');
+        placeCaret(input.firstChild, 5);
+        pasteText(input, ' more');
+        const [first, more] = input.childNodes;
+        select([first, 0], [more, more.length]);
+        pasteText(input, 'Z');
+        fireEvent.click(document.getElementsByClassName('sendbird-message-input--edit-action__save')[0]);
+        expect(onUpdateMessage).toHaveBeenCalledTimes(1);
+        expect(onUpdateMessage.mock.calls[0][0].message).toBe('Z\n');
+      });
+
+      it.each([
+        ['first\n\n', 0, 6, 'Z\n'],
+        ['a\nb\n\n', 2, 4, 'a\nZ\n'],
+      ])('keeps the newlines of the edited message %j when the selection ends at a line start', (message, start, end, expected) => {
+        const onUpdateMessage = vi.fn();
+        render(<MessageInput isEdit message={{ messageId: 1, message }} onUpdateMessage={onUpdateMessage} />);
+        const input = screen.getByRole('textbox');
+        select([input.firstChild, start], [input.firstChild, end]);
+        pasteText(input, 'Z');
+        fireEvent.click(document.getElementsByClassName('sendbird-message-input--edit-action__save')[0]);
+        expect(onUpdateMessage).toHaveBeenCalledTimes(1);
+        expect(onUpdateMessage.mock.calls[0][0].message).toBe(expected);
+      });
+    });
+  });
 });

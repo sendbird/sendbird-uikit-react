@@ -309,6 +309,7 @@ export const MessageList = (props: GroupChannelMessageListProps) => {
           scrollPositionRef={scrollPositionRef}
           scrollDistanceFromBottomRef={scrollDistanceFromBottomRef}
           onLoadNext={loadNext}
+          hasNext={hasNext}
           onLoadPrevious={loadPrevious}
           onScrollPosition={(it) => {
             const isScrollBottomReached = it === 'bottom';

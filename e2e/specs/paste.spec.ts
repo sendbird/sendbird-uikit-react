@@ -221,4 +221,45 @@ test.describe('group channel — paste', () => {
     await expect(messageByText(page, first)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
     expect(await platform.getLatestMessageText(channel.url)).toBe(`${first}${pasted}\n${second}`);
   });
+
+  test('adds no line break when pasting over every line, including an empty one from Shift+Enter (CLNP-9133)', async ({ page, workerUser, createChannel }) => {
+    const channel = await createChannel();
+    await openFirstGroupChannel(page, { userId: workerUser.userId });
+    const first = `[e2e-paste-over-lines] ${Date.now()}`;
+    const replaced = `[e2e-paste-over-lines-replaced] ${Date.now()}`;
+
+    const input = composer(page);
+    await input.click();
+    await input.pressSequentially(first);
+    await input.press('Shift+Enter');
+    await expect.poll(() => innerHtml(input)).toBe(`${first}\n\n`);
+    await input.press('ControlOrMeta+a');
+    await pasteAtCaret(input, { text: replaced });
+    await input.press('Enter');
+
+    await expect(messageByText(page, replaced)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    expect(await platform.getLatestMessageText(channel.url)).toBe(replaced);
+  });
+
+  test('adds no line break when replacing the line above an empty one from Shift+Enter (CLNP-9133)', async ({ page, workerUser, createChannel }) => {
+    const channel = await createChannel();
+    await openFirstGroupChannel(page, { userId: workerUser.userId });
+    const first = `[e2e-paste-over-last-line] ${Date.now()}`;
+    const second = 'second line';
+    const replaced = 'replaced line';
+
+    const input = composer(page);
+    await input.click();
+    await input.pressSequentially(first);
+    await input.press('Shift+Enter');
+    await input.pressSequentially(second);
+    await input.press('Shift+Enter');
+    await expect.poll(() => innerHtml(input)).toBe(`${first}\n${second}\n\n`);
+    await input.press('Shift+ArrowUp');
+    await pasteAtCaret(input, { text: replaced });
+    await input.press('Enter');
+
+    await expect(messageByText(page, first)).toBeVisible({ timeout: SERVER_RESPONSE_TIMEOUT });
+    expect(await platform.getLatestMessageText(channel.url)).toBe(`${first}\n${replaced}`);
+  });
 });

@@ -5,6 +5,7 @@ import { insertTemplateToDOM } from './insertTemplate';
 import { NodeNames, NodeTypes } from '../../const';
 import { DynamicProps } from './types';
 import { domToMessageTemplate, getLeafNodes, getUsersFromWords, hasMention } from './utils';
+import { noop } from '../../../../utils/utils';
 
 function isLastNonEmptyNode(node: ChildNode): boolean {
   let nextNode = node.nextSibling;
@@ -19,44 +20,85 @@ function isTrailingLineBreak(node: ChildNode | null): node is ChildNode {
   return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && node.textContent === '\n');
 }
 
-function nodeAfterCaret(range: Range): ChildNode | null {
-  const { endContainer, endOffset } = range;
-  if (endContainer.nodeType === NodeTypes.TextNode) {
-    return endOffset === (endContainer as CharacterData).length ? endContainer.nextSibling : null;
+function nodeAfter(container: Node, offset: number): ChildNode | null {
+  if (container.nodeType === NodeTypes.TextNode) {
+    return offset === (container as CharacterData).length ? container.nextSibling : null;
   }
-  return endContainer.childNodes[endOffset] ?? null;
+  return container.childNodes[offset] ?? null;
 }
 
 function endsWithLineBreak(node: ChildNode): boolean {
   return node.nodeName === NodeNames.Br || (node.nodeType === NodeTypes.TextNode && (node.textContent ?? '').endsWith('\n'));
 }
 
-function isCaretAtLineStart(): boolean {
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return false;
-  const range = selection.getRangeAt(selection.rangeCount - 1);
-  if (!range.collapsed) return false;
-  const { startContainer, startOffset } = range;
-  if (startContainer.nodeType === NodeTypes.TextNode) {
-    if (startOffset > 0) return startContainer.textContent?.[startOffset - 1] === '\n';
-    return !startContainer.previousSibling || endsWithLineBreak(startContainer.previousSibling);
+function isAtLineStart(container: Node, offset: number): boolean {
+  if (container.nodeType === NodeTypes.TextNode) {
+    if (offset > 0) return container.textContent?.[offset - 1] === '\n';
+    return !container.previousSibling || endsWithLineBreak(container.previousSibling);
   }
-  const previousNode = startOffset > 0 ? startContainer.childNodes[startOffset - 1] : null;
+  const previousNode = offset > 0 ? container.childNodes[offset - 1] : null;
   return !previousNode || endsWithLineBreak(previousNode);
 }
 
-function removeTrailingLineBreakAfterCaret() {
+function isInsideLineBlock(node: Node, editor: HTMLElement): boolean {
+  let isInBlock = false;
+  for (let current: Node | null = node; current; current = current.parentNode) {
+    if (current === editor) return isInBlock;
+    if (current.nodeName === NodeNames.Div) isInBlock = true;
+  }
+  return false;
+}
+
+function getLastRange(): Range | null {
   const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return;
-  const nextNode = nodeAfterCaret(selection.getRangeAt(selection.rangeCount - 1));
+  if (!selection || selection.rangeCount === 0) return null;
+  return selection.getRangeAt(selection.rangeCount - 1);
+}
+
+function stopPropagation(event: Event) {
+  event.stopPropagation();
+}
+
+function deleteSelectionAcrossLineBlocks(editor: HTMLElement) {
+  const range = getLastRange();
+  if (!range || range.collapsed) return;
+  if (isInsideLineBlock(range.startContainer, editor) || isInsideLineBlock(range.endContainer, editor)) {
+    editor.addEventListener('input', stopPropagation, { capture: true });
+    try {
+      document.execCommand('delete');
+    } finally {
+      editor.removeEventListener('input', stopPropagation, { capture: true });
+    }
+  }
+}
+
+function removeTrailingLineBreakAfterCaret() {
+  const range = getLastRange();
+  if (!range) return;
+  const nextNode = nodeAfter(range.endContainer, range.endOffset);
   if (isTrailingLineBreak(nextNode)) nextNode.remove();
 }
 
-function pasteContentAtCaret(content: string) {
+function planTrailingLineBreakRemoval(): () => void {
+  const range = getLastRange();
+  if (!range) return noop;
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  if (range.collapsed) {
+    return isAtLineStart(startContainer, startOffset) ? removeTrailingLineBreakAfterCaret : noop;
+  }
+  const nextNode = nodeAfter(endContainer, endOffset);
+  if (isAtLineStart(startContainer, startOffset) && isAtLineStart(endContainer, endOffset) && isTrailingLineBreak(nextNode)) {
+    return () => nextNode.remove();
+  }
+  return noop;
+}
+
+function pasteContentAtCaret(content: string, editor: HTMLElement) {
+  deleteSelectionAcrossLineBlocks(editor);
   const selection = window.getSelection(); // Get the current selection
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(selection.rangeCount - 1); // Get the last range
-    const isAtLineStart = isCaretAtLineStart();
+    const removeTrailingLineBreak = planTrailingLineBreakRemoval();
 
     range.deleteContents(); // Clear any existing content
 
@@ -72,7 +114,7 @@ function pasteContentAtCaret(content: string) {
     selection.removeAllRanges();
     selection.addRange(range); // Apply the updated selection
 
-    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
+    removeTrailingLineBreak();
   }
 }
 
@@ -108,7 +150,7 @@ export function usePaste({
 
     // 1. Simple text paste: no HTML present
     if (!html) {
-      pasteContentAtCaret(text);
+      pasteContentAtCaret(text, e.currentTarget);
       setIsInput(true);
       return;
     }
@@ -120,7 +162,7 @@ export function usePaste({
 
     if (!hasMention(pasteNode)) {
       // No mention, paste as plain text
-      pasteContentAtCaret(text);
+      pasteContentAtCaret(text, e.currentTarget);
       pasteNode.remove();
       setIsInput(true);
       return;
@@ -132,9 +174,10 @@ export function usePaste({
     const mentionedUsers = channel.isGroupChannel() ? getUsersFromWords(words, channel) : [];
 
     setMentionedUsers(mentionedUsers); // Update mentioned users state
-    const isAtLineStart = isCaretAtLineStart();
+    deleteSelectionAcrossLineBlocks(e.currentTarget);
+    const removeTrailingLineBreak = planTrailingLineBreakRemoval();
     insertTemplateToDOM(words); // Insert mentions and content into the DOM
-    if (isAtLineStart) removeTrailingLineBreakAfterCaret();
+    removeTrailingLineBreak();
     pasteNode.remove();
 
     setIsInput(true);
