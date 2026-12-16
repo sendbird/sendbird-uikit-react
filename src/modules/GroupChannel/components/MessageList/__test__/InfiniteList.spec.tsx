@@ -26,6 +26,7 @@ const renderList = (
   messages: BaseMessage[],
   wrapper?: React.JSXElementConstructor<{ children: React.ReactNode }>,
   loadNext?: () => Promise<void>,
+  hasNext: () => boolean = () => true,
 ) => {
   const listRef = React.createRef<HTMLDivElement>();
   const scrollPositionRef = { current: 0 };
@@ -43,6 +44,7 @@ const renderList = (
       scrollPositionRef={scrollPositionRef}
       scrollDistanceFromBottomRef={scrollDistanceFromBottomRef}
       onLoadNext={onLoadNext}
+      hasNext={hasNext}
       onLoadPrevious={onLoadPrevious}
     />
   );
@@ -109,8 +111,8 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
       expect(scrollDistanceFromBottomRef.current).toBe(500);
     });
 
-    it('measures the distance from the bottom again when a message arrives at the end of a channel with nothing more to load', async () => {
-      const { list, onLoadNext, rerender, scrollDistanceFromBottomRef } = renderList(messageRange(1, 20), wrapper, () => Promise.resolve());
+    it('keeps the distance from the last scroll when a message arrives at the end of a channel with nothing more to load', async () => {
+      const { list, onLoadNext, rerender, scrollDistanceFromBottomRef } = renderList(messageRange(1, 20), wrapper, () => Promise.resolve(), () => false);
       await act(async () => { fireEvent.scroll(list); });
       expect(onLoadNext).toHaveBeenCalledTimes(1);
       expect(scrollDistanceFromBottomRef.current).toBe(0);
@@ -118,7 +120,7 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
       rerender(messageRange(1, 21));
 
       expect(list.scrollTop).toBe(500);
-      expect(scrollDistanceFromBottomRef.current).toBe(50);
+      expect(scrollDistanceFromBottomRef.current).toBe(0);
     });
 
     it('keeps the first visible message in place and the distance from the bottom when the previous page lands', async () => {
