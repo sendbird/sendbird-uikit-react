@@ -285,7 +285,7 @@ const MessageInput = React.forwardRef<HTMLInputElement, MessageInputProps>((prop
         /* mention disabled */
         try {
           if (textField) {
-            textField.innerHTML = escapeHtml(message?.message) ?? '';
+            textField.innerHTML = escapeHtml(message?.message);
           }
         } catch {
           //
