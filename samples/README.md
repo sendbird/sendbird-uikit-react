@@ -100,7 +100,7 @@ This section explains what you need to know before testing the sample app.
 
 ### Message item
 
-The **renderMessage** is a `ReactElement` prop in the **<GroupChannel />** component which you can use to customize `message` by setting a function. The function receives an object whose **message** represents an already sent or received message of a `BaseMessage` object. To update or delete the message, `CustomizedMessageItem` gets the functions from `sendbirdSelectors`.
+The **renderMessage** is a `ReactElement` prop in the **<GroupChannel />** component which you can use to customize `message` by setting a function. The function receives an object whose **message** represents an already sent or received message of a `BaseMessage` object. To update or delete the message, `CustomizedMessageItem` uses `updateUserMessage` and `deleteMessage` from `useGroupChannelContext()`, so the `onBeforeUpdateUserMessage` handler set on **<GroupChannel />** runs.
 
 Try your [message item on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-item).
 
@@ -179,7 +179,7 @@ Try your [chat header on StackBlitz](https://stackblitz.com/github/sendbird/send
 
 ### Message input
 
-The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. The function receives no arguments, so `CustomizedMessageInput` reads the current `GroupChannel` object from `useGroupChannelContext()` and gets the functions that send messages from `sendbirdSelectors`.
+The **renderMessageInput** is a `ReactElement` prop in the **<GroupChannel />** component which allows you to customize the message input by setting a function. The function receives no arguments, so `CustomizedMessageInput` reads the current `GroupChannel` object and the `sendUserMessage` and `sendFileMessage` functions from `useGroupChannelContext()`. Sending through them runs the `onBeforeSendUserMessage` and `onBeforeSendFileMessage` handlers set on **<GroupChannel />** and scrolls the message list to the new message. A message chosen with Reply is sent as the parent of the next message, so the input calls `setQuoteMessage(null)` after sending, as the default input does.
 
 Try your [message input on StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/message-input)
 

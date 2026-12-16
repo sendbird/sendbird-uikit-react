@@ -1,5 +1,4 @@
 import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
-import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
 
 import AdminMessage from './AdminMessage';
 import FileMessage from './FileMessage';
@@ -9,12 +8,7 @@ import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/conte
 export default function CustomizedMessageItem(props) {
   const { message } = props;
   const store = useSendbirdStateContext();
-  const { currentChannel, updateUserMessage } = useGroupChannelContext();
-  const onDeleteMessage_ = sendbirdSelectors.getDeleteMessage(store);
-
-  const onDeleteMessage = (message) => {
-    onDeleteMessage_(currentChannel, message);
-  };
+  const { updateUserMessage, deleteMessage } = useGroupChannelContext();
 
   let messageItem = <div />;
   if (message.isAdminMessage && message.isAdminMessage()) {
@@ -24,7 +18,7 @@ export default function CustomizedMessageItem(props) {
       <FileMessage
         message={message}
         userId={store.config.userId}
-        onDeleteMessage={onDeleteMessage}
+        onDeleteMessage={deleteMessage}
       />
     );
   } else if (message.isUserMessage && message.isUserMessage()) {
@@ -32,7 +26,7 @@ export default function CustomizedMessageItem(props) {
       <UserMessage
         message={message}
         userId={store.config.userId}
-        onDeleteMessage={onDeleteMessage}
+        onDeleteMessage={deleteMessage}
         onUpdateMessage={updateUserMessage}
       />
     );

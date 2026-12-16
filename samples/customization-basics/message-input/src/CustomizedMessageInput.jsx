@@ -5,16 +5,14 @@ import {
   Send as SendIcon,
 } from '@mui/icons-material';
 import { useGroupChannelContext } from '@sendbird/uikit-react/GroupChannel/context';
-import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateContext';
-import sendbirdSelectors from '@sendbird/uikit-react/sendbirdSelectors';
 
 function CustomizedMessageInput(props) {
-  const store = useSendbirdStateContext();
-  const sendUserMessage = sendbirdSelectors.getSendUserMessage(store);
-  const sendFileMessage = sendbirdSelectors.getSendFileMessage(store);
-
-  const channelStore = useGroupChannelContext();
-  const channel = channelStore?.currentChannel;
+  const {
+    currentChannel: channel,
+    sendUserMessage,
+    sendFileMessage,
+    setQuoteMessage,
+  } = useGroupChannelContext();
   const disabled =
     !channel ||
     (channel.isFrozen && channel.myRole !== 'operator') ||
@@ -26,14 +24,15 @@ function CustomizedMessageInput(props) {
   const handleChange = (event) => setInputText(event.target.value);
 
   const handleSendUserMessage = (event) => {
-    sendUserMessage(channel, {
+    sendUserMessage({
       // Parameters should be an instance of UserMessageCreateParams
       // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.UserMessageCreateParams.html
       message: inputText,
-    }).onFailed((error) => {
+    }).catch((error) => {
       console.error(error.message);
     });
     setInputText('');
+    setQuoteMessage(null);
   };
 
   const handleSendFileMessage = (event) => {
@@ -44,17 +43,18 @@ function CustomizedMessageInput(props) {
         return;
       }
 
-      sendFileMessage(channel, {
+      sendFileMessage({
         // Parameters should be an instance of FileMessageCreateParams
         // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_message.FileMessageCreateParams.html
         file: event.target.files[0],
       })
-        .onSucceeded(() => {
+        .then(() => {
           event.target.value = '';
         })
-        .onFailed((error) => {
+        .catch((error) => {
           console.error(error.stack);
         });
+      setQuoteMessage(null);
     }
   };
 
