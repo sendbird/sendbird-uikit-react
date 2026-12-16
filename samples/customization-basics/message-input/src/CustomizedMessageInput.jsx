@@ -56,6 +56,10 @@ function CustomizedMessageInput(props) {
     }
   };
 
+  if (channel?.isBroadcast && channel.myRole !== 'operator') {
+    return null;
+  }
+
   return (
     <div className="customized-message-input">
       <Box component="form" sx={{ mx: 3 }} noValidate autoComplete="off">
