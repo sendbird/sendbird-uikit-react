@@ -52,6 +52,7 @@ function MountedRecipe() {
     <GroupChannelFixture breakpoint={breakpoint} theme={theme} record={event => setOperations(current => [...current, `${event.screen}: ${event.operation}`])} seed={{
       text: 'A product in the installed UI', ...encodeProduct({ sku: 'LAMP-01', title: 'Fixture lamp' }),
       admin: query.has('admin'),
+      notifyMessageCollectionOnLeave: query.has('leave-collection-event'),
       leave: query.has('leave-fails-once') ? leaveWithOneFailure : undefined,
     }}>
       <ProductChat />

@@ -159,19 +159,22 @@ export function ProductChat() {
   const chat = useRef<HTMLDivElement>(null);
   // null keeps the mobile list open. undefined lets UIKit choose the next desktop channel.
   const [channelUrl, setChannelUrl] = useState<string | null>();
+  const emptySelection = () => chat.current?.closest('.sendbird--mobile-mode') ? null : undefined;
   return (
     <div className="product-chat" ref={chat}>
       <GroupChannelList
         selectedChannelUrl={channelUrl ?? ''}
         disableAutoSelect={channelUrl === null}
-        onChannelSelect={channel => setChannelUrl(
-          channel?.url ?? (chat.current?.closest('.sendbird--mobile-mode') ? null : undefined),
-        )}
+        onChannelSelect={channel => setChannelUrl(channel?.url ?? emptySelection())}
         onChannelCreated={channel => setChannelUrl(channel.url)}
         renderChannelPreview={renderProductPreview}
       />
       {channelUrl && <GroupChannel channelUrl={channelUrl}
-        onBackClick={() => setChannelUrl(null)}
+        onBackClick={() => {
+          // UIKit also calls this when the open channel is removed.
+          const next = emptySelection();
+          setChannelUrl(current => current === channelUrl ? next : current);
+        }}
         renderMessageContent={props => <ProductMessageContent {...props} />} />}
     </div>
   );

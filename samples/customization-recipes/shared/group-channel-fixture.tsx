@@ -48,6 +48,7 @@ function makeMessage(id: number, text: string, url: string, sender = other, stat
 }
 interface FixtureMessage { messageId: number }
 interface CollectionHandler {
+  onChannelDeleted?: (context: { source: CollectionEventSource }, channelUrl: string) => void;
   onMessagesUpdated?: (context: { source: CollectionEventSource }, channel: GroupChannel, messages: FixtureMessage[]) => void;
 }
 
@@ -58,6 +59,7 @@ type ChannelSeed = {
   like?: boolean | ReactionSummary;
   admin?: boolean;
   unreadMessageCount?: number;
+  notifyMessageCollectionOnLeave?: boolean;
   leave?: () => Promise<void>;
 };
 type ProviderProps = React.ComponentProps<typeof SendbirdProvider>;
@@ -110,6 +112,9 @@ function createChannel(screen: ScreenId, record: RecordOperation, historySize: n
       await seed?.leave?.();
       record({ screen, operation: 'leaveChannel' });
       onLeave(url);
+      if (seed?.notifyMessageCollectionOnLeave) {
+        active?.onChannelDeleted?.({ source: CollectionEventSource.EVENT_CHANNEL_DELETED }, url);
+      }
     },
     createMessageCollection() {
       const result = {

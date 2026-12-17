@@ -1131,6 +1131,16 @@ const scenarios = {
       await pane.waitFor({ state: 'detached' });
       assert.equal(await operations.textContent(), 'A: leaveChannel, B: leaveChannel');
     });
+    await step('desktop Leave selects the next channel after the message collection reports deletion', async () => {
+      await page.goto(`${url}?wrapper&leave-collection-event${width === 390 ? '&desktop-mode' : ''}`);
+      const pane = page.locator('.product-chat > .sendbird-conversation');
+      const action = page.getByRole('group', { name: 'Conversation A actions' }).locator('button');
+      await pane.getByText('SKU LAMP-01', { exact: true }).waitFor();
+      await openDesktopLeave(action);
+      await page.getByRole('button', { name: 'Leave', exact: true }).click();
+      await pane.getByText('Original message B', { exact: true }).waitFor();
+      assert.equal(await page.getByTestId('product-operations').textContent(), 'A: leaveChannel');
+    });
     if (width === 1280) {
       await step('a rejected desktop Leave keeps the selected channel', async () => {
         await page.goto(`${url}?wrapper&leave-fails-once`);
