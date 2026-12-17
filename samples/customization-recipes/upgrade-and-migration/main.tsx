@@ -15,7 +15,10 @@ const mode = requestedMode === 'mixed' || requestedMode === 'heart' ? requestedM
 
 function MountedRecipe() {
   const [operations, setOperations] = useState<Operation[]>([]);
-  const configureSession = useGroupChannelFixtureSession(operation => setOperations(current => [...current, operation]), 1, { like: true });
+  const configureSession = useGroupChannelFixtureSession(operation => setOperations(current => [...current, operation]), 1, {
+    like: true,
+    unreadMessageCount: params.has('unread') ? 3 : 0,
+  });
   return <main aria-label="Mounted upgrade recipe">
     <ExistingAppChat appId={fixtureAppId} userId="self" accessToken="synthetic-fixture" configureSession={configureSession}
       theme={theme} breakpoint={params.get('breakpoint') ?? undefined} />

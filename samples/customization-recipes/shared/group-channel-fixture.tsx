@@ -57,6 +57,7 @@ type ChannelSeed = {
   data?: string;
   like?: boolean | ReactionSummary;
   admin?: boolean;
+  unreadMessageCount?: number;
   leave?: () => Promise<void>;
 };
 type ProviderProps = React.ComponentProps<typeof SendbirdProvider>;
@@ -102,7 +103,7 @@ function createChannel(screen: ScreenId, record: RecordOperation, historySize: n
     isEphemeral: false, isBroadcast: false, isSuper: false, isFrozen: false,
     isGroupChannel: () => true, isOpenChannel: () => false,
     members: [self, other], memberCount: 2, joinedMemberCount: 2, myMemberState: 'joined', myRole: 'none',
-    unreadMessageCount: 0, getUnreadMemberCount: () => 0, getUndeliveredMemberCount: () => 0,
+    unreadMessageCount: seed?.unreadMessageCount ?? 0, getUnreadMemberCount: () => 0, getUndeliveredMemberCount: () => 0,
     getTypingUsers: () => [], startTyping: async () => undefined, endTyping: async () => undefined,
     markAsRead: async () => undefined,
     async leave() {

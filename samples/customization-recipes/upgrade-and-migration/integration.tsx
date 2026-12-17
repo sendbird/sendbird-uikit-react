@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import SendbirdProvider from '@sendbird/uikit-react/SendbirdProvider';
 import { GroupChannel } from '@sendbird/uikit-react/GroupChannel';
 import { GroupChannelList } from '@sendbird/uikit-react/GroupChannelList';
+import { GroupChannelListItem } from '@sendbird/uikit-react/GroupChannelList/components/GroupChannelListItem';
 import MessageContent, { type MessageContentProps } from '@sendbird/uikit-react/ui/MessageContent';
 import EmojiReactions, { type EmojiReactionsProps } from '@sendbird/uikit-react/ui/EmojiReactions';
 import { useLocalization } from '@sendbird/uikit-react/hooks/useLocalization';
@@ -75,8 +76,15 @@ export function ExistingAppChat({ appId, userId, accessToken, configureSession, 
         <GroupChannelList
           onChannelSelect={channel => selectChannel(channel?.url ?? '')}
           onChannelCreated={channel => selectChannel(channel.url)}
+          // Keep the URL so UIKit can clear it when the channel is deleted.
           selectedChannelUrl={channelUrl}
           disableAutoSelect={mobileListVisible}
+          renderChannelPreview={mobileListVisible ? props => (
+            // The stock row handles taps and long presses. Stop the list wrapper from selecting it again.
+            <div onClick={event => event.stopPropagation()}>
+              <GroupChannelListItem {...props} isSelected={false} />
+            </div>
+          ) : undefined}
         />
         {channelUrl && !mobileListVisible && <GroupChannel
           channelUrl={channelUrl}

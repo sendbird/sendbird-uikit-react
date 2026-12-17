@@ -1837,7 +1837,7 @@ const scenarios = {
         const viewport = page.viewportSize();
         try {
           await page.setViewportSize({ ...viewport, width: 700 });
-          await page.goto(`${url}?wrapper&breakpoint=768px`);
+          await page.goto(`${url}?wrapper&breakpoint=768px&unread`);
           await back.waitFor();
           const mobileList = await list.boundingBox();
           const mobileConversation = await conversation.boundingBox();
@@ -1847,7 +1847,10 @@ const scenarios = {
           await back.click();
           await conversation.waitFor({ state: 'detached' });
           assert.ok(await list.evaluate(node => node.clientHeight >= node.parentElement.clientHeight * .95));
-          await list.getByText('Conversation A', { exact: true }).click();
+          const previousRow = list.getByRole('link', { name: /Conversation A/ });
+          await previousRow.locator('.sendbird-badge').getByText('3', { exact: true }).waitFor();
+          assert.equal(await list.locator('.sendbird-channel-preview--active').count(), 0);
+          await previousRow.click();
           await conversation.getByText('Original message A', { exact: true }).waitFor();
           await back.click();
           await conversation.waitFor({ state: 'detached' });
@@ -1888,6 +1891,53 @@ const scenarios = {
           await selectedMessage.waitFor();
           assert.match(await list.locator('.sendbird-channel-preview--active').innerText(), /Conversation B/);
         } finally {
+          await page.setViewportSize(viewport);
+        }
+      });
+
+      await step('leaving the previous channel from the mobile list clears desktop restoration', async () => {
+        const viewport = page.viewportSize();
+        const list = page.locator('.migration-example > .sendbird-channel-list');
+        const conversation = page.locator('.migration-example > .sendbird-conversation');
+        const back = conversation.locator('.sendbird-chat-header__icon_back');
+        const previousRow = list.getByRole('link', { name: /Conversation B/ });
+        const leave = page.locator('.sendbird-channel-preview__leave--mobile').getByText('Leave channel', { exact: true });
+        const touch = await page.context().newCDPSession(page);
+        try {
+          await page.setViewportSize({ ...viewport, width: 700 });
+          await page.goto(`${url}?wrapper&breakpoint=768px`);
+          await back.waitFor();
+          await previousRow.click();
+          await conversation.getByText('Original message B', { exact: true }).waitFor();
+          await back.click();
+          await conversation.waitFor({ state: 'detached' });
+
+          // The stock row handles selection on release. A bubbled click must not select again.
+          await previousRow.dispatchEvent('click');
+          assert.equal(await conversation.count(), 0);
+
+          await previousRow.scrollIntoViewIfNeeded();
+          const bounds = await previousRow.boundingBox();
+          assert.ok(bounds);
+          await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{
+            x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2,
+          }] });
+          await leave.waitFor();
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+          assert.equal(await conversation.count(), 0);
+          await leave.click();
+          await previousRow.waitFor({ state: 'detached' });
+          assert.equal(await conversation.count(), 0);
+          assert.deepEqual(JSON.parse(await page.getByTestId('mounted-operations').textContent()),
+            [{ screen: 'B', operation: 'leaveChannel' }]);
+
+          await page.setViewportSize({ ...viewport, width: 769 });
+          await conversation.getByText('Original message A', { exact: true }).waitFor();
+          assert.match(await list.locator('.sendbird-channel-preview--active').innerText(), /Conversation A/);
+        } finally {
+          await touch.detach();
           await page.setViewportSize(viewport);
         }
       });
