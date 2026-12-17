@@ -2968,24 +2968,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sendbird/react-uikit-message-template-view@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@sendbird/react-uikit-message-template-view@npm:0.2.0"
+"@sendbird/react-uikit-message-template-view@npm:^0.2.1":
+  version: 0.2.1
+  resolution: "@sendbird/react-uikit-message-template-view@npm:0.2.1"
   dependencies:
-    "@sendbird/uikit-message-template": ^0.2.0
+    "@sendbird/uikit-message-template": ^0.2.1
   peerDependencies:
     react: ">=16.8.6"
     react-dom: ">=16.8.6"
-  checksum: 5d83ae18ea55567072093fba4e6584525d7c2edf2a42bb226784f1d89988a050859881c12bfad971b2d193ded1f8e076df306e88187b03edcc04b718f6889783
+  checksum: 532b6e7b821980f6cf5126638ee627c39b57a13bdcb01edce16b291cf7ddcc93ecd1b347cdd0137c0dfba1736928bbb1c1c13ea0271c7b4f433437d8a7836b57
   languageName: node
   linkType: hard
 
-"@sendbird/uikit-message-template@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@sendbird/uikit-message-template@npm:0.2.0"
+"@sendbird/uikit-message-template@npm:^0.2.1":
+  version: 0.2.1
+  resolution: "@sendbird/uikit-message-template@npm:0.2.1"
   peerDependencies:
     react: ">=16.8.6"
-  checksum: 0a1e40f957ff8b3770d7f392e4c2ecd8d7f52268f6bdf36afb1658e07363ec1ab5803150995ae9ae5fb931438f65cf3a7429b6003163f5d585d6c171bff2a28d
+  checksum: c0af6c5a47b26a5520934e1b22a5e1a5f050810aa24ef740d51b200ea5ddf64ff0befe24870a2bdb9d5afb26d4e1ca72ce822f8dd7b8cf8381ad214cc7409e61
   languageName: node
   linkType: hard
 
@@ -3010,8 +3010,8 @@ __metadata:
     "@rollup/plugin-replace": ^5.0.4
     "@rollup/plugin-typescript": ^11.1.5
     "@sendbird/chat": ^4.22.12
-    "@sendbird/react-uikit-message-template-view": ^0.2.0
-    "@sendbird/uikit-tools": ^0.2.0
+    "@sendbird/react-uikit-message-template-view": ^0.2.1
+    "@sendbird/uikit-tools": ^0.2.1
     "@storybook/addon-essentials": ^8.6.19
     "@storybook/manager-api": ^8.6.19
     "@storybook/react-vite": ^8.6.19
@@ -3077,13 +3077,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@sendbird/uikit-tools@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@sendbird/uikit-tools@npm:0.2.0"
+"@sendbird/uikit-tools@npm:^0.2.1":
+  version: 0.2.1
+  resolution: "@sendbird/uikit-tools@npm:0.2.1"
   peerDependencies:
     "@sendbird/chat": ">=4.10.5 <5"
     react: ">=16.8.6"
-  checksum: 8306588ce384b670e5f9c668b79605c610ae0cfdbbfe08cf243312695b7c34d1c0efbe9e3ac2cc5516d64313cb49ec394fa9802551c4d9beaba8bf87e8c1c09b
+  checksum: 1863527531e6f9b10b4b79fb61ef40dc84ef0958f8478a56e933ddc5710fe633e05a9318b34f64447812e5544ebdca78b0fab2e3a5132ab7076866cf682e9121
   languageName: node
   linkType: hard
 
