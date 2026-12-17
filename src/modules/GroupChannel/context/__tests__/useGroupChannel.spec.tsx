@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { GroupChannel } from '@sendbird/chat/groupChannel';
 import { GroupChannelProvider, GroupChannelContext } from '../GroupChannelProvider';
 import { useGroupChannel } from '../hooks/useGroupChannel';
+import { pendingMessageJumps } from '../hooks/messageJumps';
 import { SendableMessageType } from '../../../../utils';
 
 const mockLogger = { warning: vi.fn() };
@@ -321,6 +322,7 @@ describe('useGroupChannel', () => {
         });
         await act(async () => {
           await result.current.actions.scrollToMessage(1000, 123, true, true);
+          pendingMessageJumps.get(mockStore)?.onApiResult({ error: null, messages: [{ createdAt: 1000, messageId: 123 }] });
           await waitFor(() => {
             expect(mockResetWithStartingPoint).toHaveBeenCalledWith(1000);
             expect(mockStore.getState().scrollPubSub.publish)
@@ -362,6 +364,85 @@ describe('useGroupChannel', () => {
           })).not.toThrow();
 
           expect(mockResetWithStartingPoint).toHaveBeenCalledWith(1000);
+          expect(mockScrollPubSub.publish).not.toHaveBeenCalled();
+          expect(mockStore.getState().animatedMessageId).toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+      it('lands on the jumped-to message only once the store holds the message found in the server result (CLNP-9131)', async () => {
+        vi.useFakeTimers();
+        try {
+          const olderMessage = { createdAt: 500, messageId: 50 };
+          const target = { createdAt: 1000, messageId: 123 };
+          const mockScrollPubSub = { publish: vi.fn() };
+          const mockStore = createMockStore({
+            messages: [olderMessage],
+            initialized: true,
+            scrollRef: { current: document.createElement('div') },
+            scrollPubSub: mockScrollPubSub,
+            resetWithStartingPoint: vi.fn().mockResolvedValue(undefined),
+          });
+          const { result } = renderHook(() => useGroupChannel(), {
+            wrapper: createWrapper(mockStore),
+          });
+
+          await act(async () => {
+            await result.current.actions.scrollToMessage(target.createdAt, target.messageId, true, true);
+          });
+          act(() => {
+            pendingMessageJumps.get(mockStore)?.onApiResult({ error: null, messages: [olderMessage, target] });
+            vi.advanceTimersByTime(500);
+          });
+          act(() => {
+            vi.advanceTimersByTime(16);
+          });
+          expect(mockScrollPubSub.publish).not.toHaveBeenCalled();
+
+          act(() => {
+            mockStore.setState((prev) => ({ ...prev, messages: [olderMessage, target] } as typeof prev));
+          });
+          act(() => {
+            vi.advanceTimersByTime(16);
+          });
+          expect(mockScrollPubSub.publish).toHaveBeenCalledTimes(1);
+          expect(mockScrollPubSub.publish).toHaveBeenCalledWith('scroll', { top: 100, lazy: false, animated: true });
+          expect(mockStore.getState().animatedMessageId).toBe(target.messageId);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+      it('does not land when a server result captured before the wait limit is delivered after it (CLNP-9131)', async () => {
+        vi.useFakeTimers();
+        try {
+          const target = { createdAt: 1000, messageId: 123 };
+          const mockScrollPubSub = { publish: vi.fn() };
+          const mockStore = createMockStore({
+            messages: [],
+            initialized: true,
+            scrollRef: { current: document.createElement('div') },
+            scrollPubSub: mockScrollPubSub,
+            resetWithStartingPoint: vi.fn().mockImplementation(async () => {
+              mockStore.setState((prev) => ({ ...prev, messages: [target] } as typeof prev));
+            }),
+          });
+          const { result } = renderHook(() => useGroupChannel(), {
+            wrapper: createWrapper(mockStore),
+          });
+
+          await act(async () => {
+            await result.current.actions.scrollToMessage(target.createdAt, target.messageId, true, true);
+          });
+          const pendingJump = pendingMessageJumps.get(mockStore);
+          act(() => {
+            vi.advanceTimersByTime(10000);
+          });
+          act(() => {
+            pendingJump?.onApiResult({ error: null, messages: [target] });
+            vi.advanceTimersByTime(16);
+          });
+
+          expect(pendingJump).toBeDefined();
           expect(mockScrollPubSub.publish).not.toHaveBeenCalled();
           expect(mockStore.getState().animatedMessageId).toBeNull();
         } finally {
