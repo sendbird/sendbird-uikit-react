@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, createContext, useCallback, useContext } from 'react';
+import React, { useMemo, useEffect, useRef, useState, createContext, useCallback, useContext } from 'react';
 import {
   ReplyType as ChatReplyType,
 } from '@sendbird/chat/message';
@@ -22,6 +22,8 @@ import PUBSUB_TOPICS from '../../../lib/pubSub/topics';
 import { createStore } from '../../../utils/storeManager';
 import { useStore } from '../../../hooks/useStore';
 import { isMessageJumpPending, useGroupChannel } from './hooks/useGroupChannel';
+import { pendingMessageJumps } from './hooks/messageJumps';
+import type { MessageJumpApiResult, PendingMessageJump } from './hooks/messageJumps';
 import { ThreadReplySelectType } from './const';
 import type {
   GroupChannelProviderProps,
@@ -186,6 +188,9 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
 
   const markAsUnreadSourceRef = useRef<'manual' | 'internal' | undefined>(undefined);
 
+  const messageJumpApiResultRef = useRef<{ jump: PendingMessageJump; result: MessageJumpApiResult } | null>(null);
+  const [messageJumpApiResultCount, setMessageJumpApiResultCount] = useState(0);
+
   const markAsUnread = useCallback((message: any, source?: 'manual' | 'internal') => {
     if (!config.groupChannel.enableMarkAsUnread) return;
     if (!state.currentChannel) {
@@ -233,11 +238,21 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
         if (!isAutoscrollMessageOverflowToTop) {
           // The requestAnimationFrame already ensures DOM is updated
           requestAnimationFrame(() => {
+            if (isMessageJumpPending(groupChannelStore)) return;
             actions?.scrollToBottom(true);
           });
         } else {
           actions.setNewMessageIds(messages.map(it => it.messageId));
         }
+      }
+    },
+    onApiResult: (error, messages) => {
+      const jump = groupChannelStore && pendingMessageJumps.get(groupChannelStore);
+      messageJumpApiResultRef.current = jump ? { jump, result: { error, messages } } : null;
+    },
+    onCollectionEvent: (event) => {
+      if (event.kind === 'initialized' && event.source === 'api' && messageJumpApiResultRef.current) {
+        setMessageJumpApiResultCount((count) => count + 1);
       }
     },
     onChannelDeleted: () => {
@@ -452,6 +467,12 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
     hasPreviousMessages,
     messageDataSource.messages.map(it => it.serialize()),
   ]);
+
+  useEffect(() => {
+    const apiResult = messageJumpApiResultRef.current;
+    messageJumpApiResultRef.current = null;
+    apiResult?.jump.onApiResult(apiResult.result);
+  }, [messageJumpApiResultCount]);
 
   return children;
 };

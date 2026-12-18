@@ -135,7 +135,7 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
       expect(scrollDistanceFromBottomRef.current).toBe(500);
     });
 
-    it('moves nothing and keeps the distance from the bottom when messages change while the list rests between the top and the bottom', async () => {
+    it('moves nothing and measures the distance from the bottom again when messages change while the list rests between the top and the bottom', async () => {
       const { list, onLoadNext, onLoadPrevious, rerender, scrollTo, scrollDistanceFromBottomRef } = renderList(messageRange(1, 20), wrapper);
       await scrollTo(250);
       expect(onLoadNext).not.toHaveBeenCalled();
@@ -145,7 +145,33 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
       rerender(messageRange(1, 21));
 
       expect(list.scrollTop).toBe(250);
-      expect(scrollDistanceFromBottomRef.current).toBe(250);
+      expect(scrollDistanceFromBottomRef.current).toBe(300);
+    });
+
+    describe('at the top of the list (CLNP-9131)', () => {
+      it('stays at the top when messages arrive at the end after the list found nothing older to load', async () => {
+        const { list, onLoadPrevious, rerender, scrollTo, scrollDistanceFromBottomRef } = renderList(messageRange(1, 31), wrapper);
+        onLoadPrevious.mockImplementation(() => Promise.resolve());
+        await scrollTo(0);
+        expect(onLoadPrevious).toHaveBeenCalledTimes(1);
+
+        rerender(messageRange(1, 42));
+
+        expect(list.scrollTop).toBe(0);
+        expect(scrollDistanceFromBottomRef.current).toBe(1600);
+      });
+
+      it('keeps the first visible message in place when the previous page lands after messages arrived at the end', async () => {
+        const { list, onLoadPrevious, rerender, scrollTo } = renderList(messageRange(11, 30), wrapper);
+        await scrollTo(0);
+        expect(onLoadPrevious).toHaveBeenCalledTimes(1);
+
+        rerender(messageRange(11, 31));
+        expect(list.scrollTop).toBe(0);
+
+        rerender(messageRange(1, 31));
+        expect(list.scrollTop).toBe(500);
+      });
     });
   });
 });
