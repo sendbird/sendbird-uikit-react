@@ -12,9 +12,10 @@ Sendbird UIKit for React is a development kit with an user interface that enable
 2. [UIKit Components and Ways to Customize](#uikit-components-and-ways-to-customize)
 3. [Before Getting Started](#before-getting-started)
    1. [Requirements](#requirements)
-   2. [Implement Chat with App Component](#implement-chat-with-app-component)
-   3. [Import Components to Customize UIKit](#import-components-to-customize-uikit)
-   4. [Referring to StackBlitz](#referring-to-stackblitz)
+   2. [Allow the samples to connect](#allow-the-samples-to-connect)
+   3. [Implement Chat with App Component](#implement-chat-with-app-component)
+   4. [Import Components to Customize UIKit](#import-components-to-customize-uikit)
+   5. [Referring to StackBlitz](#referring-to-stackblitz)
 4. [Getting Started](#getting-started)
    1. [Message Item](#message-item)
    2. [Message list params](#message-list-params)
@@ -38,7 +39,7 @@ Find out more about Sendbird UIKit for React at [UIKit for React doc](https://se
 > <br />allow_user_update_from_sdk: on
 > <br />allow_open_channel_create_from_sdk: on
 > <br />allow_group_channel_create_from_sdk: on
-> <br /><br />In order to use the API, the option must be turned on in the dashboard.
+> <br /><br />In order to use the API, the option must be turned on in the dashboard. See [Allow the samples to connect](#allow-the-samples-to-connect).
 
 <br />
 
@@ -61,6 +62,22 @@ The minimum requirements for UIKit for React are:
 - @sendbird/chat v4
 - css-vars-ponyfill 2.3.2
 - date-fns 2.16.1
+
+### Allow the samples to connect
+New Sendbird applications block the following by default. These samples need them, so turn them on in a **test application**.
+
+In the [Sendbird Dashboard](https://dashboard.sendbird.com), select your application, go to **Settings > Application > Security**, and change:
+
+1. **Access token permission**: select **Read & Write**, so the samples can log in with only a user ID.
+2. **Access control list**: turn on **Allow retrieving user list**, so the samples can show users to invite.
+
+Select **Save** in each section.
+
+A user who has been issued a token always needs it, so log in with a user ID that has none.
+
+> **Warning**: With these settings, anyone who has your application ID can log in as any user who has no token, and can list your users. Don't use them in production. Select **Deny login**, turn off **Allow retrieving user list**, and authenticate users with a token.
+
+The [customization recipes](./customization-recipes) use local data, so they don't need these settings.
 
 ### Implement Chat with App component
 
@@ -89,7 +106,7 @@ import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateConte
 
 Each StackBlitz sample from [Message item](#message-item) to [Channel params](#channel-params) has `App.jsx` and `CustomizedApp.jsx` which operate based on the imported `const.js`. StackBlitz is a code editor that provides an instant live preview. The preview has two buttons placed at the top center. The left button shows the default behavior, and the right button applies the customization in `CustomizedApp.jsx`. Any changes you make there are applied and rendered on the live preview.
 
-The source of each sample is in [`customization-basics`](./customization-basics). Set your own `APP_ID` in `src/const.js` before you try a sample; the preview shows a reminder until you do.
+The source of each sample is in [`customization-basics`](./customization-basics). Set your own `APP_ID` in `src/const.js` and [allow the samples to connect](#allow-the-samples-to-connect) before you try a sample; the preview shows a reminder until you do.
 
 If you would like to get a deeper understanding of how StackBlitz works, refer to **CustomizedMessageItems**, **CustomizedHeader**, **CustomizedMessageInput**, and **CustomizedChannelPreviewItem** which you can find on corresponding StackBlitz samples.
 

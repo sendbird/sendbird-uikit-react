@@ -24,6 +24,8 @@ Donot download the entire UIKit for React repository
 
 Set desired appId in `src/App.tsx`
 
+[Allow the sample to connect](https://github.com/sendbird/sendbird-uikit-react/tree/main/samples#allow-the-samples-to-connect) to your application.
+
 Make sure you have nodejs@20 installed
 
 ```bash
