@@ -13,14 +13,14 @@ import type {
   UserMessageUpdateParams,
 } from '@sendbird/chat/message';
 
-import { SendableMessageType } from '../../../../utils';
+import { SendableMessageType, isSendableMessage, isSentMessage } from '../../../../utils';
 import { getMessageTopOffset } from '../utils';
 import useSendbird from '../../../../lib/Sendbird/context/hooks/useSendbird';
 import { GroupChannelContext } from '../GroupChannelProvider';
 import type { GroupChannelState, MessageActions } from '../types';
 import { useMessageActions } from './useMessageActions';
 import { pendingMessageJumps } from './messageJumps';
-import type { JumpMessage, MessageJumpApiResult, PendingMessageJump } from './messageJumps';
+import type { PendingMessageJump } from './messageJumps';
 
 export interface GroupChannelActions extends MessageActions {
   // Channel actions
@@ -148,13 +148,12 @@ export const useGroupChannel = () => {
     } else if (state.initialized) {
       let hasTimedOut = false;
       let isLandingDue = false;
-      let apiResult: MessageJumpApiResult | null = null;
-      let stopWaiting = () => {};
+      let hasApiResult = false;
+      let hasLanded = false;
       const isCurrentJump = () => latestScrollRequests.get(store) === jump;
       const pendingJump: PendingMessageJump = {
-        onApiResult(result) {
-          if (apiResult) return;
-          apiResult = result;
+        onApiResult() {
+          hasApiResult = true;
           landAfterApiResult();
         },
       };
@@ -164,13 +163,14 @@ export const useGroupChannel = () => {
       };
       const waitLimit = setTimeout(() => {
         hasTimedOut = true;
-        stopWaiting();
         finishJump();
       }, MESSAGE_JUMP_WAIT_LIMIT);
-      const findClosestMessage = <T extends JumpMessage>(messages: readonly T[]): T | null => {
-        let closest: T | null = null;
+      const findClosestMessage = () => {
+        const { messages } = store.getState();
+        let closest: typeof messages[number] | null = null;
         for (const it of messages) {
-          if (it.createdAt <= createdAt && (!closest || it.createdAt > closest.createdAt)) closest = it;
+          const isUnsent = isSendableMessage(it) && !isSentMessage(it);
+          if (!isUnsent && it.createdAt <= createdAt && (!closest || it.createdAt > closest.createdAt)) closest = it;
         }
         return closest;
       };
@@ -186,30 +186,25 @@ export const useGroupChannel = () => {
         if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
       };
       const landAfterApiResult = () => {
-        if (hasTimedOut || !isLandingDue || !apiResult) return;
-        const closestMessage = findClosestMessage(apiResult.error ? store.getState().messages : apiResult.messages);
-        if (!closestMessage) {
+        if (hasTimedOut || hasLanded || !isLandingDue || !hasApiResult) return;
+        if (!findClosestMessage()) {
           finishJump();
           return;
         }
-        const scrollOnceRendered = () => {
-          if (!store.getState().messages.some((it) => it.messageId === closestMessage.messageId)) return;
-          stopWaiting();
-          clearTimeout(waitLimit);
-          requestAnimationFrame(() => {
-            finishJump();
-            const renderedMessage = findClosestMessage(store.getState().messages);
-            if (renderedMessage && isCurrentJump()) scrollToClosestMessage(renderedMessage);
-          });
-        };
-        stopWaiting = store.subscribe(scrollOnceRendered);
-        scrollOnceRendered();
+        hasLanded = true;
+        clearTimeout(waitLimit);
+        requestAnimationFrame(() => {
+          finishJump();
+          const renderedMessage = findClosestMessage();
+          if (renderedMessage && isCurrentJump()) scrollToClosestMessage(renderedMessage);
+        });
       };
       pendingMessageJumps.set(store, pendingJump);
       try {
         await state.resetWithStartingPoint(createdAt);
       } catch (error) {
         finishJump();
+        clickHandler.activate();
         throw error;
       }
       setTimeout(() => {

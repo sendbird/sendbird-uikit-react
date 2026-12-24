@@ -23,7 +23,7 @@ import { createStore } from '../../../utils/storeManager';
 import { useStore } from '../../../hooks/useStore';
 import { isMessageJumpPending, useGroupChannel } from './hooks/useGroupChannel';
 import { pendingMessageJumps } from './hooks/messageJumps';
-import type { MessageJumpApiResult, PendingMessageJump } from './hooks/messageJumps';
+import type { PendingMessageJump } from './hooks/messageJumps';
 import { ThreadReplySelectType } from './const';
 import type {
   GroupChannelProviderProps,
@@ -188,7 +188,7 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
 
   const markAsUnreadSourceRef = useRef<'manual' | 'internal' | undefined>(undefined);
 
-  const messageJumpApiResultRef = useRef<{ jump: PendingMessageJump; result: MessageJumpApiResult } | null>(null);
+  const apiResultMessageJumpRef = useRef<PendingMessageJump | null>(null);
   const [messageJumpApiResultCount, setMessageJumpApiResultCount] = useState(0);
 
   const markAsUnread = useCallback((message: any, source?: 'manual' | 'internal') => {
@@ -246,12 +246,11 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
         }
       }
     },
-    onApiResult: (error, messages) => {
-      const jump = groupChannelStore && pendingMessageJumps.get(groupChannelStore);
-      messageJumpApiResultRef.current = jump ? { jump, result: { error, messages } } : null;
+    onApiResult: () => {
+      apiResultMessageJumpRef.current = (groupChannelStore && pendingMessageJumps.get(groupChannelStore)) || null;
     },
     onCollectionEvent: (event) => {
-      if (event.kind === 'initialized' && event.source === 'api' && messageJumpApiResultRef.current) {
+      if (event.kind === 'initialized' && event.source === 'api' && apiResultMessageJumpRef.current) {
         setMessageJumpApiResultCount((count) => count + 1);
       }
     },
@@ -469,9 +468,9 @@ const GroupChannelManager :React.FC<React.PropsWithChildren<GroupChannelProvider
   ]);
 
   useEffect(() => {
-    const apiResult = messageJumpApiResultRef.current;
-    messageJumpApiResultRef.current = null;
-    apiResult?.jump.onApiResult(apiResult.result);
+    const jump = apiResultMessageJumpRef.current;
+    apiResultMessageJumpRef.current = null;
+    jump?.onApiResult();
   }, [messageJumpApiResultCount]);
 
   return children;
