@@ -564,6 +564,24 @@ describe('GroupChannelProvider jump to a message that is not loaded (CLNP-8985)'
       expect(isRendered(target)).toBe(true);
     });
 
+    it.each([
+      ['plain', false],
+      ['StrictMode', true],
+    ])('does not land on the cached jumped-to message when the server result arrives after the wait limit (%s)', async (_, strict) => {
+      const view = await renderProvider({ strict });
+
+      await jumpTo(view);
+      await advance(500);
+      expect(isRendered(target)).toBe(true);
+      await advance(10000);
+      await respond(view, apiPage);
+      await advance(500);
+      await advance(FRAME);
+
+      expect(view.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+      expect(view.result.current.state.animatedMessageId).toBeNull();
+    });
+
     it('lands only after the server page has replaced the cached page in the store', async () => {
       const view = await renderProvider();
       const nextFrame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
@@ -647,11 +665,11 @@ describe('GroupChannelProvider jump to a message that is not loaded (CLNP-8985)'
     });
 
     it.each([
-      ['after the cache showed it', true, 'plain', false],
-      ['after the cache showed it', true, 'StrictMode', true],
-      ['before it was ever shown', false, 'plain', false],
-      ['before it was ever shown', false, 'StrictMode', true],
-    ])('lands on the closest message left when the jumped-to message is deleted as the server result arrives, %s (%s)', async (_, shownFromCache, __, strict) => {
+      ['after the cache showed it', 'plain', true, false],
+      ['after the cache showed it', 'StrictMode', true, true],
+      ['before it was ever shown', 'plain', false, false],
+      ['before it was ever shown', 'StrictMode', false, true],
+    ])('lands on the closest message left when the jumped-to message is deleted as the server result arrives, %s (%s)', async (_, __, shownFromCache, strict) => {
       const view = await renderProvider({ strict });
       const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
         return Number(this.dataset.sbCreatedAt ?? 0) / 100;
