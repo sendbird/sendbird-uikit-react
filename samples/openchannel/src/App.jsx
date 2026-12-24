@@ -2,21 +2,28 @@ import React from "react";
 import Streaming from "./Streaming";
 import "./styles.css";
 
-import { APP_ID, USER_ID, NICKNAME } from "./const";
+import { APP_ID } from "./const";
+import useSampleLogin from "./useSampleLogin";
 
 export default function App() {
+  const { user, eventHandlers, configureSession, loginForm } = useSampleLogin();
+
   if (!APP_ID) {
     return (
-      <p>Set Set APP_ID, USER_ID & NICKNAME in const.js in const.js</p>
+      <p>Set APP_ID in const.js</p>
     )
   }
+  if (!user) return loginForm;
 
   return (
     <div className="App">
       <Streaming
         appId={APP_ID}
-        userId={USER_ID}
-        nickname={NICKNAME}
+        userId={user.userId}
+        nickname={user.nickname}
+        accessToken={user.accessToken}
+        eventHandlers={eventHandlers}
+        configureSession={configureSession}
       />
     </div>
   );

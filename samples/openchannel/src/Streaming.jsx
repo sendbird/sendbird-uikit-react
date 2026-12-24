@@ -29,13 +29,21 @@ const ChannelTitle = (props) => {
   );
 };
 
-export default function Streaming({ appId, userId, theme, nickname }) {
+export default function Streaming({ appId, userId, theme, nickname, accessToken, eventHandlers, configureSession }) {
   const [showSettings, setShowSettings] = useState(false);
   const [showPanel, setShowPanel] = useState(true);
   const [currentChannel, setCurrentChannel] = useState(null);
   const currentChannelUrl = currentChannel ? currentChannel.url : "";
   return (
-    <Sendbird appId={appId} userId={userId} theme={theme} nickname={nickname}>
+    <Sendbird
+      appId={appId}
+      userId={userId}
+      theme={theme}
+      nickname={nickname}
+      accessToken={accessToken}
+      eventHandlers={eventHandlers}
+      configureSession={configureSession}
+    >
       <div className="streaming-app">
         <div className="channel-list">
           <ChannelList
@@ -58,7 +66,7 @@ export default function Streaming({ appId, userId, theme, nickname }) {
             ) : (
               <OpenChannel
                 channelUrl={currentChannelUrl}
-                renderChannelTitle={() => {
+                renderHeader={() => {
                   return (
                     <ChannelTitle
                       onCloseClick={() => {
