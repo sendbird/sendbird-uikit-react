@@ -12,7 +12,7 @@ Sendbird UIKit for React is a development kit with an user interface that enable
 2. [UIKit Components and Ways to Customize](#uikit-components-and-ways-to-customize)
 3. [Before Getting Started](#before-getting-started)
    1. [Requirements](#requirements)
-   2. [Allow the samples to connect](#allow-the-samples-to-connect)
+   2. [Create test users and access tokens](#create-test-users-and-access-tokens)
    3. [Implement Chat with App Component](#implement-chat-with-app-component)
    4. [Import Components to Customize UIKit](#import-components-to-customize-uikit)
    5. [Referring to StackBlitz](#referring-to-stackblitz)
@@ -39,7 +39,7 @@ Find out more about Sendbird UIKit for React at [UIKit for React doc](https://se
 > <br />allow_user_update_from_sdk: on
 > <br />allow_open_channel_create_from_sdk: on
 > <br />allow_group_channel_create_from_sdk: on
-> <br /><br />In order to use the API, the option must be turned on in the dashboard. See [Allow the samples to connect](#allow-the-samples-to-connect).
+> <br /><br />To use an API that is off, turn on its option in the dashboard. The samples don't need the user list, because they show the users in `TEST_USERS`. See [Create test users and access tokens](#create-test-users-and-access-tokens).
 
 <br />
 
@@ -63,36 +63,34 @@ The minimum requirements for UIKit for React are:
 - css-vars-ponyfill 2.3.2
 - date-fns 2.16.1
 
-### Allow the samples to connect
-For security, new Sendbird applications turn off two things by default: logging in without an access token, and retrieving the user list. These samples need both, so turn them on only in a **test application**.
-
-In the [Sendbird Dashboard](https://dashboard.sendbird.com), select your application, go to **Settings > Application > Security**, and change:
-
-1. **Access token permission**: select **Read & Write**, so the samples can log in with only a user ID.
-2. **Access control list**: turn on **Allow retrieving user list**, so the samples can show users to invite.
-
-Select **Save** in each section.
-
-Or use the [Sendbird CLI](https://tools.docs.sendbird.com/readme/quickstart) 0.7.0 or later, which requires Node.js 22.23.4+ (22.x) or 24.22.1+ (24.x). In `sendbird setup`, select your **test application** and save it as the default, because the next commands change that application.
+### Create test users and access tokens
+The samples log in with a user ID and an access token. Use the [Sendbird CLI](https://tools.docs.sendbird.com/readme/quickstart) 0.7.0 or later, which requires Node.js 22.23.4+ (22.x) or 24.22.1+ (24.x), to create three test users with an access token. In `sendbird setup`, select the application you use for the samples and save it as the default.
 
 ```bash
 npm install -g @sendbird/cli@latest
 sendbird setup
-sendbird app auth-policy set --guest-user-policy 0 --yes
-sendbird app sdk-acl set --allow-user-list-from-sdk true --yes
+sendbird chat user create --user-id sample-user-1 --nickname "Sample User 1" --profile-url "" --issue-access-token true --secret-output ~/sample-user-1.json --yes
+sendbird chat user create --user-id sample-user-2 --nickname "Sample User 2" --profile-url "" --issue-access-token true --secret-output ~/sample-user-2.json --yes
+sendbird chat user create --user-id sample-user-3 --nickname "Sample User 3" --profile-url "" --issue-access-token true --secret-output ~/sample-user-3.json --yes
 ```
 
-To turn them off again, run the last two commands with `--guest-user-policy 2` and `--allow-user-list-from-sdk false`.
+Each command saves the user to a new file in your home directory. Open the file, and use the `access_token` value to log in.
 
-A user who has been issued a token always needs it, so log in with a user ID that has none.
+The group channel samples show the users in `TEST_USERS` in `src/const.js` (`src/const.ts` in the TypeScript samples) when you create a channel or invite members. If you create users with other IDs, change `TEST_USERS` to match.
 
-> **Warning**: With these settings, anyone who has your application ID can log in as any user who has no token, and can list your users. Don't use them in production. Select **Deny login**, turn off **Allow retrieving user list**, and authenticate users with a token.
+To get a token for an existing user, run the following command. It replaces the user's current token. The output file must not exist yet, so use a new file name each time.
 
-The [customization recipes](./customization-recipes) use local data, so they don't need these settings.
+```bash
+sendbird chat user token issue --id USER_ID --secret-output ~/USER_ID-token.json --yes
+```
+
+The samples keep the access token only in memory, so enter it again each time you reload the page or open another sample. Don't put an access token in source code, `.env` files, or URLs.
+
+The [customization recipes](./customization-recipes) use local data, so they don't need users or access tokens.
 
 ### Implement Chat with App component
 
-The `App` component is a collection of all UIKit components you need to implement chat. This is included in all core component samples, so be sure to set your own APP_ID, USER_ID, and NICKNAME in `const.js` in each to customize your sample. On the [StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/base-app?file=src%2FApp.jsx) link, you will see that the props of the `App` component refer to use the values of the correspondings of `const.js` for initialization.
+The `App` component is a collection of all UIKit components you need to implement chat. This is included in all core component samples, so be sure to set your own `APP_ID` in `const.js` in each sample, and log in with a user ID and an access token. On the [StackBlitz](https://stackblitz.com/github/sendbird/sendbird-uikit-react/tree/main/samples/customization-basics/base-app?file=src%2FApp.jsx) link, you will see that the `App` component gets `APP_ID` from `const.js`, and the user ID, nickname, and access token from the login form.
 
 Try setting your own by downloading the Sendbird sample.
 
@@ -117,7 +115,7 @@ import useSendbirdStateContext from '@sendbird/uikit-react/useSendbirdStateConte
 
 Each StackBlitz sample from [Message item](#message-item) to [Channel params](#channel-params) has `App.jsx` and `CustomizedApp.jsx` which operate based on the imported `const.js`. StackBlitz is a code editor that provides an instant live preview. The preview has two buttons placed at the top center. The left button shows the default behavior, and the right button applies the customization in `CustomizedApp.jsx`. Any changes you make there are applied and rendered on the live preview.
 
-The source of each sample is in [`customization-basics`](./customization-basics). Set your own `APP_ID` in `src/const.js` and [allow the samples to connect](#allow-the-samples-to-connect) before you try a sample; the preview shows a reminder until you do.
+The source of each sample is in [`customization-basics`](./customization-basics). Set your own `APP_ID` in `src/const.js` and [create test users and access tokens](#create-test-users-and-access-tokens) before you try a sample; the preview shows a reminder until you do.
 
 If you would like to get a deeper understanding of how StackBlitz works, refer to **CustomizedMessageItems**, **CustomizedHeader**, **CustomizedMessageInput**, and **CustomizedChannelPreviewItem** which you can find on corresponding StackBlitz samples.
 
@@ -157,7 +155,7 @@ const queryParams = useMemo(() => ({
   // use object json type input, don't create sendbird query instance
   // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_groupChannel.MessageCollectionParams.html
   // https://sendbird.com/docs/chat/v4/javascript/ref/interfaces/_sendbird_chat_groupChannel.MessageFilterParams.html
-  senderUserIdsFilter: [USER_ID],
+  senderUserIdsFilter: [config.userId], // const { config } = useSendbirdStateContext();
   prevResultLimit: 30,
 }), []);
 

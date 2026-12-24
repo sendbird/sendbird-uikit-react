@@ -19,7 +19,7 @@ This project was bootstrapped with [Create React App](https://github.com/faceboo
 
 ## Set up your Sendbird application
 
-Set your own `APP_ID` in `src/const.ts`, and [allow the sample to connect](https://github.com/sendbird/sendbird-uikit-react/tree/main/samples#allow-the-samples-to-connect) before you run it.
+Set your own `APP_ID` in `src/const.ts`, and [create test users and access tokens](https://github.com/sendbird/sendbird-uikit-react/tree/main/samples#create-test-users-and-access-tokens) before you run it.
 
 ## Available Scripts
 

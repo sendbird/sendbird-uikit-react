@@ -1,15 +1,11 @@
 // put your own APP_ID here
 // get your app_id -> https://dashboard.sendbird.com/auth/signin
 export const APP_ID = "";
-// export const APP_ID = "";
 
-// set your own USER_ID and NICKNAME
-export const USER_ID = "sendbird";
-export const NICKNAME = "sendbird";
-
-// eslint-disable-next-line import/no-anonymous-default-export
-export default {
-  APP_ID,
-  USER_ID,
-  NICKNAME
-};
+// Users shown when you create a channel or invite members.
+// Change them to users that exist in your application.
+export const TEST_USERS = [
+  { userId: 'sample-user-1', nickname: 'Sample User 1', profileUrl: '' },
+  { userId: 'sample-user-2', nickname: 'Sample User 2', profileUrl: '' },
+  { userId: 'sample-user-3', nickname: 'Sample User 3', profileUrl: '' },
+];

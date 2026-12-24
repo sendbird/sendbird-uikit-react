@@ -22,9 +22,9 @@ You can make use of `@sendbird/uikit-react/CreateChannel` component for this.
 Clone only this sub directory
 Donot download the entire UIKit for React repository
 
-Set desired appId in `src/App.tsx`
+Set your own `APP_ID` in `src/const.ts`
 
-[Allow the sample to connect](https://github.com/sendbird/sendbird-uikit-react/tree/main/samples#allow-the-samples-to-connect) to your application.
+[Create test users and access tokens](https://github.com/sendbird/sendbird-uikit-react/tree/main/samples#create-test-users-and-access-tokens) to log in with.
 
 Make sure you have nodejs@20 installed
 
