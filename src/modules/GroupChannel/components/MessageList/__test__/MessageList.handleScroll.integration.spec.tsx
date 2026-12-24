@@ -156,5 +156,23 @@ describe('GroupChannel/MessageList handleScroll from a custom message (CLNP-9133
       expect(list.scrollTop).toBe(500);
       expect(scrollPubSub.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
     });
+
+    it('keeps the reader near the top when a page the list could not count on lands and its messages report their height on mount (CLNP-9131)', async () => {
+      const { scrollPubSub, loadNext, showMessages } = setup(false, () => new Promise(() => {}));
+      showMessages(messageRange(1, 31));
+      const view = render(<MessageList renderMessage={renderMessage} />, { wrapper });
+      const list = screen.getByTestId('sendbird-message-list-container');
+      await act(async () => { fireEvent.scroll(list); });
+      expect(loadNext).toHaveBeenCalledTimes(1);
+      list.scrollTop = 0;
+      await act(async () => { fireEvent.scroll(list); });
+      scrollPubSub.publish.mockClear();
+
+      showMessages(messageRange(1, 42));
+      view.rerender(<MessageList renderMessage={renderMessage} />);
+
+      expect(list.scrollTop).toBe(0);
+      expect(scrollPubSub.publish).not.toHaveBeenCalledWith('scroll', expect.anything());
+    });
   });
 });

@@ -13,12 +13,14 @@ import type {
   UserMessageUpdateParams,
 } from '@sendbird/chat/message';
 
-import { SendableMessageType } from '../../../../utils';
+import { SendableMessageType, isSendableMessage, isSentMessage } from '../../../../utils';
 import { getMessageTopOffset } from '../utils';
 import useSendbird from '../../../../lib/Sendbird/context/hooks/useSendbird';
 import { GroupChannelContext } from '../GroupChannelProvider';
 import type { GroupChannelState, MessageActions } from '../types';
 import { useMessageActions } from './useMessageActions';
+import { pendingMessageJumps } from './messageJumps';
+import type { PendingMessageJump } from './messageJumps';
 
 export interface GroupChannelActions extends MessageActions {
   // Channel actions
@@ -56,8 +58,6 @@ export interface GroupChannelActions extends MessageActions {
 }
 
 const MESSAGE_JUMP_WAIT_LIMIT = 10000;
-
-const pendingMessageJumps = new WeakMap<object, object>();
 
 const latestScrollRequests = new WeakMap<object, object>();
 
@@ -137,7 +137,9 @@ export const useGroupChannel = () => {
 
     clickHandler.deactivate();
 
-    const message = state.messages.find((it) => it.messageId === messageId || it.createdAt === createdAt);
+    const message = isMessageJumpPending(store)
+      ? undefined
+      : state.messages.find((it) => it.messageId === messageId || it.createdAt === createdAt);
 
     if (message) {
       const topOffset = getMessageTopOffset(message.createdAt);
@@ -145,38 +147,32 @@ export const useGroupChannel = () => {
       if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
     } else if (state.initialized) {
       let hasTimedOut = false;
-      let stopWaiting = () => {};
+      let isLandingDue = false;
+      let hasApiResult = false;
+      let hasLanded = false;
       const isCurrentJump = () => latestScrollRequests.get(store) === jump;
+      const pendingJump: PendingMessageJump = {
+        onApiResult() {
+          hasApiResult = true;
+          landAfterApiResult();
+        },
+      };
       const finishJump = () => {
         clearTimeout(waitLimit);
-        if (pendingMessageJumps.get(store) === jump) pendingMessageJumps.delete(store);
+        if (pendingMessageJumps.get(store) === pendingJump) pendingMessageJumps.delete(store);
       };
       const waitLimit = setTimeout(() => {
         hasTimedOut = true;
-        stopWaiting();
         finishJump();
       }, MESSAGE_JUMP_WAIT_LIMIT);
-      pendingMessageJumps.set(store, jump);
-      try {
-        await state.resetWithStartingPoint(createdAt);
-      } catch (error) {
-        finishJump();
-        throw error;
-      }
       const findClosestMessage = () => {
-        // NOTE: This runs after the reset, when the closure-captured `state` is a stale snapshot (before reset).
-        // Use store.getState() to get the latest state (including updated messages) at call time.
-        let message = null;
-        let distance = Number.MAX_SAFE_INTEGER;
-        for (const it of store.getState().messages) {
-          if (it.createdAt > createdAt) break;
-          const diff = Math.abs(it.createdAt - createdAt);
-          if (diff < distance) {
-            distance = diff;
-            message = it;
-          }
+        const { messages } = store.getState();
+        let closest: typeof messages[number] | null = null;
+        for (const it of messages) {
+          const isUnsent = isSendableMessage(it) && !isSentMessage(it);
+          if (!isUnsent && it.createdAt <= createdAt && (!closest || it.createdAt > closest.createdAt)) closest = it;
         }
-        return message;
+        return closest;
       };
       const scrollToClosestMessage = (message: { createdAt: number }) => {
         const topOffset = getMessageTopOffset(message.createdAt);
@@ -189,25 +185,32 @@ export const useGroupChannel = () => {
         }
         if (messageFocusAnimated ?? true) setAnimatedMessageId(messageId);
       };
-      setTimeout(() => {
-        if (hasTimedOut) return;
-        const message = findClosestMessage();
-        if (message) {
+      const landAfterApiResult = () => {
+        if (hasTimedOut || hasLanded || !isLandingDue || !hasApiResult) return;
+        if (!findClosestMessage()) {
           finishJump();
-          if (isCurrentJump()) scrollToClosestMessage(message);
           return;
         }
-
-        stopWaiting = store.subscribe(() => {
-          if (!findClosestMessage()) return;
-          stopWaiting();
-          clearTimeout(waitLimit);
-          requestAnimationFrame(() => {
-            finishJump();
-            const reloadedMessage = findClosestMessage();
-            if (reloadedMessage && isCurrentJump()) scrollToClosestMessage(reloadedMessage);
-          });
+        hasLanded = true;
+        clearTimeout(waitLimit);
+        requestAnimationFrame(() => {
+          finishJump();
+          const renderedMessage = findClosestMessage();
+          if (renderedMessage && isCurrentJump()) scrollToClosestMessage(renderedMessage);
         });
+      };
+      pendingMessageJumps.set(store, pendingJump);
+      try {
+        await state.resetWithStartingPoint(createdAt);
+      } catch (error) {
+        finishJump();
+        clickHandler.activate();
+        throw error;
+      }
+      setTimeout(() => {
+        if (hasTimedOut) return;
+        isLandingDue = true;
+        landAfterApiResult();
       }, 500);
     }
     clickHandler.activate();

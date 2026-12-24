@@ -43,6 +43,8 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
   const direction = React.useRef<'top' | 'bottom'>();
   const oldScrollTop = useRef(0);
   const isNextPageRequested = useRef(false);
+  const firstMessageId = useRef(messages[0]?.messageId);
+  const messageCount = useRef(messages.length);
 
   // SideEffect: scroll to bottom on initialized
   useLayoutEffect(() => {
@@ -53,20 +55,30 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
 
   // SideEffect: keep scroll position
   useLayoutEffect(() => {
+    const isPreviousPageAdded = messages[0]?.messageId !== firstMessageId.current && messages.length > messageCount.current;
+    firstMessageId.current = messages[0]?.messageId;
+    messageCount.current = messages.length;
     if (listRef.current) {
-      if (direction.current === 'top') {
+      const isAwayFromBottom = scrollDistanceFromBottomRef.current >= SCROLL_BUFFER;
+      if (direction.current === 'top' && isPreviousPageAdded) {
         listRef.current.scrollTop = listRef.current.scrollHeight - scrollPositionRef.current;
       }
       if (direction.current === 'bottom') {
         listRef.current.scrollTop = oldScrollTop.current;
       }
-      if (direction.current === 'bottom' && isNextPageRequested.current) {
+      if (isAwayFromBottom || (direction.current === 'bottom' && isNextPageRequested.current)) {
         scrollPositionRef.current = listRef.current.scrollHeight - listRef.current.scrollTop;
         scrollDistanceFromBottomRef.current = scrollPositionRef.current - listRef.current.clientHeight;
       }
-      direction.current = undefined;
+      if (direction.current !== 'top' || isPreviousPageAdded) {
+        direction.current = undefined;
+      }
     }
   }, [messages.length]);
+
+  useLayoutEffect(() => {
+    firstMessageId.current = messages[0]?.messageId;
+  }, [messages[0]?.messageId]);
 
   const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(async () => {
     if (!listRef.current) return;
