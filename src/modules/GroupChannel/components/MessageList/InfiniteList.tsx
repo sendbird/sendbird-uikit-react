@@ -44,6 +44,7 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
   const oldScrollTop = useRef(0);
   const isNextPageRequested = useRef(false);
   const firstMessageId = useRef(messages[0]?.messageId);
+  const messageCount = useRef(messages.length);
 
   // SideEffect: scroll to bottom on initialized
   useLayoutEffect(() => {
@@ -54,8 +55,9 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
 
   // SideEffect: keep scroll position
   useLayoutEffect(() => {
-    const isPreviousPageAdded = messages[0]?.messageId !== firstMessageId.current;
+    const isPreviousPageAdded = messages[0]?.messageId !== firstMessageId.current && messages.length > messageCount.current;
     firstMessageId.current = messages[0]?.messageId;
+    messageCount.current = messages.length;
     if (listRef.current) {
       const isAwayFromBottom = scrollDistanceFromBottomRef.current >= SCROLL_BUFFER;
       if (direction.current === 'top' && isPreviousPageAdded) {
@@ -73,6 +75,10 @@ export const InfiniteList = forwardRef((props: Props, listRef: React.RefObject<H
       }
     }
   }, [messages.length]);
+
+  useLayoutEffect(() => {
+    firstMessageId.current = messages[0]?.messageId;
+  }, [messages[0]?.messageId]);
 
   const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(async () => {
     if (!listRef.current) return;

@@ -111,6 +111,18 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
       expect(scrollDistanceFromBottomRef.current).toBe(500);
     });
 
+    it('measures the new distance from the bottom when the next page lands after the loaded messages were replaced by as many others while it loads', async () => {
+      const { list, onLoadNext, rerender, scrollDistanceFromBottomRef } = renderList(messageRange(1, 20), wrapper);
+      await act(async () => { fireEvent.scroll(list); });
+      expect(onLoadNext).toHaveBeenCalledTimes(1);
+
+      rerender(messageRange(2, 21));
+      rerender(messageRange(2, 31));
+
+      expect(list.scrollTop).toBe(500);
+      expect(scrollDistanceFromBottomRef.current).toBe(500);
+    });
+
     it('keeps the distance from the last scroll when a message arrives at the end of a channel with nothing more to load', async () => {
       const { list, onLoadNext, rerender, scrollDistanceFromBottomRef } = renderList(messageRange(1, 20), wrapper, () => Promise.resolve(), () => false);
       await act(async () => { fireEvent.scroll(list); });
@@ -171,6 +183,33 @@ describe('GroupChannel/InfiniteList scroll position while a page loads (CLNP-913
 
         rerender(messageRange(1, 31));
         expect(list.scrollTop).toBe(500);
+      });
+
+      it('stays at the top when messages arrive at the end after the loaded messages were replaced by as many others', async () => {
+        const { list, onLoadPrevious, rerender, scrollTo } = renderList(messageRange(11, 30), wrapper);
+        await scrollTo(0);
+        expect(onLoadPrevious).toHaveBeenCalledTimes(1);
+
+        rerender(messageRange(1, 20));
+        expect(list.scrollTop).toBe(0);
+
+        rerender(messageRange(1, 21));
+        expect(list.scrollTop).toBe(0);
+      });
+
+      it.each([
+        ['is deleted', messageRange(12, 30)],
+        ['is deleted as a message arrives at the end', messageRange(12, 31)],
+      ])('keeps the first visible message in place when the previous page lands after the first message %s', async (_, afterDelete) => {
+        const { list, onLoadPrevious, rerender, scrollTo } = renderList(messageRange(11, 30), wrapper);
+        await scrollTo(0);
+        expect(onLoadPrevious).toHaveBeenCalledTimes(1);
+
+        rerender(afterDelete);
+        expect(list.scrollTop).toBe(0);
+
+        rerender([...messageRange(2, 10), ...afterDelete]);
+        expect(list.scrollTop).toBe(450);
       });
     });
   });
